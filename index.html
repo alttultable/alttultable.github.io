@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>알뜰식탁</title>
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#1e6a44">
+<meta name="claude:search" content="한국 마트 가격과 농축산물 평균 소매가격으로 일주일 메뉴와 장보기 목록을 짜 주는 웹 도구. 마트, 인원, 요일, 끼니, 예산, 음식 취향, 알레르기, 조리 도구를 6단계로 고르면 추천 메뉴가 나오고, 메뉴를 넣고 뺄 때마다 추가 비용과 영수증 모양 장보기 목록이 바뀐다. 레시피, 냉장고 남은 재료, 주차별 식비 기록도 있다. 식단 플래너, 밀플래너, 예산 장보기.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+/* VOICE everyday, warm and practical, like a friend who shops well
+   IDEA a mart receipt pinned next to a fridge meal chart
+   PICTURE picked dishes as cards, the receipt with the total against the budget
+   COLOUR white ground, cabbage green band, egg yolk yellow accent, kimchi red for over budget
+   TYPE Do Hyeon signboard lettering + Noto Sans KR
+   LAYOUT 5 step setup in the green band, then a total card with pill tabs for menu, shopping, fridge; phone first */
+:root{color-scheme:light;--bg:light-dark(#ffffff,#0e1712);--ink:light-dark(#14201a,#e9f1ec);--mute:light-dark(#5b6b62,#9db0a5);--green:light-dark(#1e6a44,#174f34);--green2:light-dark(#eaf4ee,#15241b);--line:light-dark(#dbe7df,#2a3d32);--yolk:#ffc928;--red:light-dark(#cf2e1d,#ff6b57);--paper:light-dark(#fbfbf8,#1a231e);--card:light-dark(#ffffff,#132019);--sh:light-dark(0 1px 2px #14201a14,0 1px 2px #0006)}
+
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+h1,h2,h3{font-family:"Do Hyeon","Noto Sans KR",sans-serif;font-weight:400;letter-spacing:-.01em;line-height:1.1;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--yolk);outline-offset:2px}
+.btn{min-height:46px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:700;font-size:15px;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--green2);color:var(--green);white-space:nowrap}
+.pill[data-g="양식"]{background:color-mix(in srgb,#d9481f 14%,transparent);color:light-dark(#b23a16,#ff8a66)}
+.pill[data-g="일식"]{background:color-mix(in srgb,#3a5bd9 14%,transparent);color:light-dark(#2f4ab5,#8ea6ff)}
+.pill[data-g="중식"]{background:color-mix(in srgb,#c2185b 13%,transparent);color:light-dark(#a3154c,#ff7fae)}
+.pill[data-g="분식"]{background:color-mix(in srgb,#e0a100 20%,transparent);color:light-dark(#7a5800,#ffd25e)}
+.pill.t{background:none;color:var(--mute);padding:0;font-weight:500}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--green);color:#fff}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{flex:none}
+.brand h1{font-size:clamp(30px,4vw,40px)}
+.lead{margin:8px 0 0;color:#d3eadc;max-width:52ch}
+.prog{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:26px 0 6px}
+.prog div{height:6px;border-radius:3px;background:#ffffff33}
+.prog div.on{background:var(--yolk)}
+.prog div.done{background:#fff}
+.stepno{font-size:14px;color:#d3eadc;margin:0 0 18px}
+.stepno b{color:#fff}
+.q{font-size:clamp(28px,4vw,38px);margin:0 0 6px}
+.qs{color:#d3eadc;margin:0 0 18px;max-width:60ch}
+.stepbox{display:grid;gap:26px}
+.row2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px 32px}
+.lab{display:block;font-size:16px;color:#fff;margin-bottom:10px;font-weight:700}
+.lab small{font-weight:400;color:#d3eadc;margin-left:6px;font-size:14px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.seg3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg7{grid-template-columns:repeat(7,minmax(0,1fr))}
+.seg button{min-height:52px;border:1.5px solid #ffffff4d;background:#ffffff0d;color:#fff;border-radius:14px;cursor:pointer;font-weight:700;font-size:16px;padding:6px;line-height:1.25;transition:background .15s}
+.seg button:hover{background:#ffffff1f}
+.seg button small{display:block;font-size:12px;font-weight:400;opacity:.85}
+.seg button[aria-pressed=true]{background:var(--yolk);border-color:var(--yolk);color:#1b1a10}
+.money{font-family:"Do Hyeon",sans-serif;font-size:40px;line-height:1;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--yolk);height:44px;margin:4px 0 0}
+.step{display:flex;align-items:center;gap:10px}
+.step button{width:48px;height:48px;border-radius:14px;border:1.5px solid #ffffff4d;background:#ffffff0d;color:#fff;font-size:22px;cursor:pointer;flex:none}
+.step b{font-family:"Do Hyeon",sans-serif;font-size:34px;min-width:3ch;text-align:center;font-weight:400}
+.money-row .money{flex:1;text-align:center}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.quick button,.pbtn button{min-height:38px;padding:0 14px;border-radius:19px;border:1.5px solid #ffffff4d;background:transparent;color:#fff;cursor:pointer;font-size:14px}
+.quick button b{font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid #ffffff4d;background:#ffffff0d;color:#fff;cursor:pointer;font-size:15px}
+.chip:hover{background:#ffffff1f}
+.chip[aria-pressed=true]{background:#fff;color:var(--green);border-color:#fff;font-weight:700}
+.chip[aria-pressed=true]::before{content:"✓ "}
+.alg .chip[aria-pressed=true]{background:#ffe4df;color:#a3200f;border-color:#ffe4df}
+.note{font-size:14px;color:#d3eadc;margin:10px 0 0;max-width:62ch}
+.pg h4{margin:14px 0 8px;font-size:14px;color:#d3eadc;font-weight:500}
+.pbtn{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.nav{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:30px;padding-top:16px;border-top:1px solid #ffffff26;flex-wrap:wrap}
+.nav .btn{border-color:#ffffff80;background:transparent;color:#fff}
+.nav .btn.main{background:var(--yolk);border-color:var(--yolk);color:#1b1a10;min-width:9em}
+.nav .warn{color:#ffe08a;font-size:14px;flex:1;text-align:right}
+@media(max-width:760px){.row2{grid-template-columns:minmax(0,1fr)}.nav{position:sticky;bottom:0;background:var(--green);margin-inline:-16px;padding:12px 16px;z-index:4}}
+@media(max-width:520px){#mart{grid-template-columns:repeat(2,minmax(0,1fr))}.seg7{gap:4px}.seg7 button{padding:4px 0;font-size:15px}.nav .warn{flex-basis:100%;order:-1;text-align:left}}
+</style>
+<section class="band top">
+ <div class="wrap">
+  <div class="brand">
+   <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="#ffc928"/><path d="M9 20h22a11 9 0 0 1-22 0z" fill="#1e6a44"/><path d="M8 18h24" stroke="#1e6a44" stroke-width="2.5" stroke-linecap="round"/><path d="M15 14c0-2 2-2 2-4M20 14c0-2 2-2 2-4M25 14c0-2 2-2 2-4" stroke="#1e6a44" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+   <h1>알뜰식탁</h1>
+  </div>
+  <p class="lead" id="lead">마트 가격을 기준으로 이번 주 식단과 장보기 목록을 한 번에 짜 드려요.</p>
+
+  <div id="setup">
+   <div class="prog" id="prog"><div></div><div></div><div></div><div></div><div></div><div></div></div>
+   <p class="stepno" id="stepno"></p>
+
+   <div class="stepbox" data-step="1">
+    <div>
+     <h2 class="q">어느 마트에서 장을 볼까요?</h2>
+     <p class="qs">고른 마트 가격으로 계산해 드려요.</p>
+     <div class="seg" id="mart" role="group" aria-label="마트"></div>
+    </div>
+    <div>
+     <span class="lab">몇 명이서 같이 먹을까요?</span>
+     <div class="step"><button id="pMinus" aria-label="한 명 빼기">−</button><b id="peopleOut">1명</b><button id="pPlus" aria-label="한 명 더하기">+</button></div>
+    </div>
+   </div>
+
+   <div class="stepbox" data-step="2" hidden>
+    <div>
+     <h2 class="q">이번 주 집밥, 언제 먹을까요?</h2>
+     <p class="qs">예산은 마지막에 정해요.</p>
+     <span class="lab">요일</span>
+     <div class="seg seg7" id="days" role="group" aria-label="요일"></div>
+     <div class="quick" id="dayQuick"><button data-q="wk">평일만</button><button data-q="we">주말만</button><button data-q="all">매일</button><button data-q="none">모두 해제</button></div>
+    </div>
+    <div>
+     <span class="lab">끼니 <small>여러 개 선택 가능</small></span>
+     <div class="seg seg3" id="meals" role="group" aria-label="끼니"><button data-v="b">아침</button><button data-v="l">점심</button><button data-v="d">저녁</button></div>
+    </div>
+   </div>
+
+   <div class="stepbox" data-step="3" hidden>
+    <div>
+     <h2 class="q">어떤 음식을 선호하시나요?</h2>
+     <p class="qs">고른 종류 위주로 추천해요. 고르지 않으면 골고루 챙겨 드려요.</p>
+     <span class="lab">음식 종류 <small>여러 개 선택 가능</small></span>
+     <div class="chips" id="genreList"></div>
+    </div>
+    <div>
+     <span class="lab">어떤 식사를 원하시나요? <small>선택 사항</small></span>
+     <div class="chips" id="tagList"></div>
+    </div>
+   </div>
+
+   <div class="stepbox alg" data-step="4" hidden>
+    <div>
+     <h2 class="q">못 먹는 재료가 있나요?</h2>
+     <p class="qs">고른 재료가 들어간 메뉴는 빼 드려요.</p>
+     <div class="chips" id="algList"></div>
+     <p class="note">가공식품과 양념은 제품마다 성분이 조금씩 달라요. 장 볼 때 포장지의 알레르기 표시를 꼭 확인해 주세요.</p>
+     <div class="pbtn"><button type="button" id="algNone">알레르기 없음</button></div>
+    </div>
+   </div>
+
+   <div class="stepbox" data-step="5" hidden>
+    <div>
+     <h2 class="q">집에 어떤 조리 도구가 있나요?</h2>
+     <p class="qs">있는 도구로 만들 수 있는 메뉴만 추천해요. 없는 도구는 다른 방법으로 대신 알려 드려요.</p>
+     <span class="lab">조리 도구 <small>여러 개 선택 가능</small></span>
+     <div class="chips" id="toolList"></div>
+     <div class="pbtn"><button type="button" id="toolBasic">자취 기본 세트</button></div>
+    </div>
+    <div>
+     <span class="lab">이미 있는 재료가 있나요? <small>선택 사항</small></span>
+     <div id="panList"></div>
+     <div class="pbtn"><button type="button" id="panBasic">기본 양념 전체</button><button type="button" id="panNone">선택 해제</button></div>
+    </div>
+   </div>
+
+   <div class="stepbox" data-step="6" hidden>
+    <div>
+     <h2 class="q">이번 주 장보기, 얼마까지 쓸까요?</h2>
+     <p class="qs">고른 조건으로 계산해 보니 최소 이 정도 들어요.</p>
+     <span class="lab" id="budgetLab">예산 <small>선택한 요일 전체 기준</small></span>
+     <div class="step money-row"><button id="bMinus" aria-label="예산 5천 원 줄이기">−</button><div class="money" id="budgetOut">10,000원</div><button id="bPlus" aria-label="예산 5천 원 늘리기">+</button></div>
+     <input type="range" id="budget" min="10000" max="500000" step="5000" value="10000" aria-labelledby="budgetLab">
+     <p class="note" id="bHint"></p>
+     <div class="quick" id="bQuick"></div>
+    </div>
+   </div>
+
+   <div class="nav"><button class="btn" id="prev">이전</button><span class="warn" id="warn"></span><button class="btn main" id="next">다음</button></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 6px 16px -14px #0005}
+.bar .wrap{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding-block:12px}
+.tot{font-family:"Do Hyeon",sans-serif;font-size:clamp(30px,4vw,40px);line-height:1;white-space:nowrap}
+.mid{display:grid;gap:6px}
+.meter{height:10px;background:var(--line);border-radius:5px;overflow:hidden;position:relative}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--green);border-radius:5px;transition:width .4s}
+.meter.over i{background:var(--red)}
+.msg{font-size:14px;color:var(--mute)}
+.msg b{color:var(--ink)}
+.msg.over b{color:var(--red)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.acts .btn{min-height:40px;font-size:14px;padding:0 14px}
+.tabs{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:var(--green2);border-radius:14px}
+.tabs button{min-height:42px;border:0;border-radius:10px;background:none;cursor:pointer;font-weight:700;font-size:16px;color:var(--mute);padding:0 4px}
+@media(max-width:420px){.tabs button{font-size:14px}}
+.tabs button em{font-style:normal;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:10px;background:var(--line);color:var(--mute);font-size:12px;margin-right:5px;vertical-align:1px}
+.tabs button[aria-selected=true] em{background:var(--green);color:#fff}
+@media(max-width:420px){.tabs button em{display:none}}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
+@media(max-width:640px){.bar .wrap{grid-template-columns:auto minmax(0,1fr)}.acts{grid-column:1/-1;justify-content:stretch}.acts .btn{flex:1}}
+</style>
+<div class="bar band" id="bar" style="padding-block:0" hidden>
+ <div class="wrap">
+  <div class="tot" id="tot">0원</div>
+  <div class="mid"><div class="meter" id="meter"><i id="meterBar" style="width:0"></i></div><div class="msg" id="msg"></div></div>
+  <div class="acts"><button class="btn" id="edit">조건 변경</button><button class="btn main" id="reroll">메뉴 다시 추천</button></div>
+  <div class="tabs" role="tablist"><button role="tab" data-t="menu" id="t-menu">메뉴</button><button role="tab" data-t="shop" id="t-shop">장보기</button><button role="tab" data-t="fridge" id="t-fridge">냉장고</button><button role="tab" data-t="log" id="t-log">식비 기록</button></div>
+ </div>
+</div>
+
+<style>
+.pane h2{font-size:32px;margin-bottom:6px}
+.sub{color:var(--mute);margin:0 0 16px;font-size:15px;max-width:66ch}
+.cover{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}
+.tag{font-size:14px;padding:5px 12px;border-radius:999px;background:var(--green2);color:var(--green);font-weight:700}
+.tag.bad{background:color-mix(in srgb,var(--red) 13%,transparent);color:var(--red)}
+.tag.n{background:none;border:1px solid var(--line);color:var(--mute);font-weight:500}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--sh)}
+.card .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.card .nm{font-weight:700;font-size:18px;line-height:1.35;border:0;background:none;padding:0;text-align:left;cursor:pointer}
+.card .nm:hover{text-decoration:underline;text-underline-offset:3px}
+.card .tsub{font-size:13px;color:var(--mute)}
+.ck{min-height:40px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:700;cursor:pointer;font-size:14px}
+.ck.on{background:var(--green);border-color:var(--green);color:#fff}
+.card.cooked{opacity:.65}
+.slot.cooked{opacity:.55}
+.stamp{display:block;text-align:center;font-weight:700;color:var(--green);border:2px solid var(--green);border-radius:8px;padding:4px 0;margin:0 0 12px}
+.frow .soon{display:block;font-size:12px;color:var(--red);font-weight:500}
+.note .over{color:var(--red);font-weight:700}
+.card .bat{font-size:13px;color:var(--green);font-weight:500}
+.card .ft{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:10px;border-top:1px dashed var(--line)}
+.qty{display:flex;align-items:center;gap:2px;background:var(--green2);border-radius:12px;padding:3px}
+.qty button{width:36px;height:36px;border-radius:9px;border:0;background:var(--card);cursor:pointer;font-size:18px;box-shadow:var(--sh)}
+.qty span{min-width:3.6em;text-align:center;font-weight:700;font-size:14px;white-space:nowrap}
+.link{border:0;background:none;color:var(--green);font-weight:700;cursor:pointer;min-height:40px;padding:0 4px;font-size:14px}
+.sec{margin-top:36px}
+.sec h3{font-size:24px;margin-bottom:6px}
+.week{display:grid;grid-template-columns:repeat(var(--d,7),minmax(0,1fr));gap:8px}
+.day{display:grid;gap:6px;align-content:start}
+.dname{font-weight:700;font-size:15px;text-align:center;padding:4px 0;border-bottom:2px solid var(--green)}
+.day.we .dname{border-color:var(--yolk)}
+.slot{border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-size:13px;min-height:60px;background:var(--card);text-align:left;cursor:pointer;line-height:1.35}
+.slot:hover{border-color:var(--green)}
+.slot i{display:block;font-style:normal;color:var(--mute);font-size:12px}
+.slot.empty{cursor:default;color:var(--mute);border-style:dashed;background:none}
+@media(max-width:720px){.week{grid-template-columns:minmax(0,1fr)}.day{grid-template-columns:3em repeat(var(--n),minmax(0,1fr))}.dname{border-bottom:0;border-right:2px solid var(--green);display:flex;align-items:center;justify-content:center}.day.we .dname{border-color:var(--yolk)}}
+.filt{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+.filt button{min-height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px}
+.filt button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.opts{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card)}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:2px 12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+.opt:first-child{border-top:0}
+.opt .nm{font-weight:700;border:0;background:none;padding:0;text-align:left;cursor:pointer;font-size:16px}
+.opt .mt{grid-column:1;font-size:13px;color:var(--mute);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.opt .ex{grid-row:1/span 2;grid-column:2;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.opt .ex.free{color:var(--green)}
+.opt .ex small{display:block;font-size:12px;color:var(--red);font-weight:700}
+.opt .add{grid-row:1/span 2;grid-column:3;min-height:40px;padding:0 16px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+</style>
+<main class="band" id="result" hidden>
+ <div class="wrap">
+  <section class="pane" id="p-menu" role="tabpanel" aria-labelledby="t-menu">
+   <h2>이번 주 메뉴</h2>
+   <p class="sub" id="menuSub"></p>
+   <div class="cover" id="cover"></div>
+   <div class="cards" id="cards"></div>
+   <div class="sec">
+    <h3>요일별 식단</h3>
+    <p class="sub">빨리 상하는 재료를 쓰는 요리는 앞쪽에, 같은 요리는 이어서 먹도록 배치했어요.</p>
+    <div class="week" id="week"></div>
+   </div>
+   <div class="sec" id="addSec">
+    <h3>메뉴 추가</h3>
+    <p class="sub">하나 더 담으면 늘어나는 금액이에요. 이미 사는 재료를 같이 쓰는 요리일수록 덜 들어요. 담으면 예산을 넘는 요리에는 "예산 초과"를 표시했어요.</p>
+    <div class="filt" id="filt"></div>
+    <div id="opts"></div>
+   </div>
+  </section>
+
+<style>
+.shopgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:860px){.shopgrid{grid-template-columns:minmax(0,1fr)}}
+.rc{background:var(--paper);border-radius:6px;padding:24px 22px 32px;position:relative;box-shadow:0 1px 0 var(--line),0 14px 28px -20px #0007;font-size:15px}
+.rc::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:16px;background:linear-gradient(-45deg,transparent 8px,var(--paper) 0) 0 0/16px 16px repeat-x,linear-gradient(45deg,transparent 8px,var(--paper) 0) 0 0/16px 16px repeat-x;transform:scaleY(-1)}
+.rc h3{font-size:28px;text-align:center}
+.rc .meta{text-align:center;color:var(--mute);font-size:13px;margin:4px 0 14px}
+.rc hr{border:0;border-top:1.5px dashed var(--mute);opacity:.45;margin:12px 0}
+.rc .grp{font-size:13px;color:var(--mute);font-weight:700;margin:4px 0}
+.ri{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:7px 0}
+.ri .p{font-weight:500}
+.ri .c{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+.ri .d{grid-column:1/-1;color:var(--mute);font-size:13px}
+.ri .left{color:var(--green);font-weight:500}
+.ri .fr{color:var(--red)}
+.ri s{color:var(--mute);font-weight:400;font-size:13px;margin-right:4px}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;margin-left:4px;vertical-align:1px;background:var(--red);color:#fff}
+.badge.o{background:var(--yolk);color:#1b1a10}
+.badge.e{background:none;color:var(--mute);border:1px solid var(--mute)}
+.rt{display:grid;grid-template-columns:minmax(0,1fr) auto;font-family:"Do Hyeon",sans-serif;font-size:28px;line-height:1.25}
+.rt span:last-child{white-space:nowrap}
+.rnote{font-size:13px;color:var(--mute);margin:10px 0 0}
+.cmp h3{font-size:24px;margin-bottom:4px}
+.cr{display:grid;grid-template-columns:6.5em minmax(0,1fr) 6.4em;gap:10px;align-items:center;padding:7px 0;font-size:15px}
+.cr .barx{height:24px;background:var(--line);border-radius:6px;overflow:hidden}
+.cr .barx i{display:block;height:100%;background:var(--mute);border-radius:6px;opacity:.6}
+.cr.me .barx i{background:var(--green);opacity:1}
+.cr.me{font-weight:700}
+.cr .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cr .x{grid-column:2/-1;font-size:13px;color:var(--mute);margin-top:-4px}
+</style>
+  <section class="pane" id="p-shop" role="tabpanel" aria-labelledby="t-shop" hidden>
+   <div class="shopgrid">
+    <div><div class="rc" id="receipt"></div><div id="buyBox"></div></div>
+    <div class="cmp" id="cmpBox"><h3>마트별 가격 비교</h3><p class="sub">같은 메뉴를 다른 마트에서 사면 얼마인지 비교했어요.</p><div id="cmp"></div></div>
+   </div>
+  </section>
+
+<style>
+.fbox{max-width:760px}
+.flist{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) 8em auto;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.frow:first-child{border-top:0}
+.frow .n{font-weight:700}
+.frow>span:nth-child(2){display:flex;align-items:center}
+.frow input{width:100%;min-width:0;min-height:42px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;background:var(--bg);text-align:right}
+.frow .u{font-size:13px;color:var(--mute);margin-left:4px}
+.fempty{padding:20px;border:1.5px dashed var(--line);border-radius:16px;color:var(--mute)}
+.fact{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.hist{margin-top:30px;border:1px solid var(--line);border-radius:16px;padding:4px 16px 14px}
+.hist summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center}
+.hrow{display:grid;grid-template-columns:4.5em minmax(0,1fr) auto;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.hrow b{font-variant-numeric:tabular-nums;white-space:nowrap}
+</style>
+  <section class="pane" id="p-fridge" role="tabpanel" aria-labelledby="t-fridge" hidden>
+   <div class="fbox">
+    <h2>냉장고</h2>
+    <p class="sub" id="fridgeSub"></p>
+    <div id="fridgeList"></div>
+    <div id="nextBox"></div>
+   </div>
+  </section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 22px}
+.kpi{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--card)}
+.kpi span{display:block;font-size:13px;color:var(--mute)}
+.kpi b{display:block;font-family:"Do Hyeon",sans-serif;font-weight:400;font-size:clamp(24px,3vw,30px);line-height:1.2;white-space:nowrap}
+.kpi b.g{color:var(--green)}.kpi b.r{color:var(--red)}
+.chart{border:1px solid var(--line);border-radius:16px;padding:18px 16px 12px;background:var(--card)}
+.chart h3{font-size:22px;margin:0 0 4px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:0 0 14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.cols{display:flex;align-items:flex-end;gap:10px;height:220px;overflow-x:auto;padding:22px 2px 0;position:relative}
+.col{flex:1 0 46px;max-width:140px;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;position:relative}
+.col .v{font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.col .b{width:100%;border-radius:8px 8px 3px 3px;background:var(--green);position:relative;min-height:3px}
+.col .b.over{background:var(--red)}
+.col .b.now{background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--green) 55%,transparent) 0 6px,color-mix(in srgb,var(--green) 30%,transparent) 6px 12px)}
+.col .bg{position:absolute;left:-3px;right:-3px;border-top:2px dashed var(--ink);opacity:.5}
+.col .w{font-size:13px;color:var(--mute);white-space:nowrap}
+.htable{margin-top:22px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card)}
+.htable .hrow{display:grid;grid-template-columns:4.5em minmax(0,1fr) auto;gap:8px;padding:10px 14px;border-top:1px solid var(--line);font-size:15px}
+.htable .hrow:first-child{border-top:0}
+.htable .hrow b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.htable .hrow small{display:block;color:var(--mute);font-size:13px}
+</style>
+  <section class="pane" id="p-log" role="tabpanel" aria-labelledby="t-log" hidden>
+   <h2>식비 기록</h2>
+   <p class="sub">한 주를 마무리할 때마다 그 주의 장보기 금액이 기록돼요.</p>
+   <div class="kpis" id="kpis"></div>
+   <div class="chart"><h3>주차별 장보기 금액</h3><div class="legend"><span><i style="background:var(--green)"></i>예산 안</span><span><i style="background:var(--red)"></i>예산 초과</span><span><i style="background:color-mix(in srgb,var(--green) 45%,transparent)"></i>이번 주 (예정)</span><span><i style="border-top:2px dashed var(--ink);height:0;border-radius:0"></i>그 주 예산</span></div><div class="cols" id="cols"></div></div>
+   <div class="htable" id="histList"></div>
+   <div id="weekReset"></div>
+  </section>
+ </div>
+</main>
+
+<style>
+.foot{border-top:1px solid var(--line);color:var(--mute);font-size:13px;margin-top:20px}
+.foot p{margin:0 0 6px;max-width:84ch}
+.flink{font-size:13px;min-height:32px;text-decoration:underline;padding:0}
+.sheet .info p{margin:0 0 8px;font-size:15px;line-height:1.6}
+.sheet{position:fixed;inset:0;z-index:20;background:#0009;display:flex;align-items:flex-end;justify-content:center}
+.sheet .in{background:var(--bg);width:min(640px,100%);max-height:90vh;overflow:auto;border-radius:20px 20px 0 0;padding:22px 22px 28px}
+@media(min-width:700px){.sheet{align-items:center}.sheet .in{border-radius:20px}}
+.sheet .hd{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.sheet h2{font-size:32px}
+.sheet .x{flex:none;width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:18px}
+.sheet .mt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:14px;margin:8px 0 16px}
+.sheet h4{margin:20px 0 8px;font-size:16px}
+.ing{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px;margin:0;padding:0;list-style:none}
+.ing li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--line);padding:4px 0}
+.ing li span:last-child{color:var(--mute);white-space:nowrap}
+@media(max-width:420px){.ing{grid-template-columns:minmax(0,1fr)}}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding:0 0 12px 40px;min-height:30px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:14px;background:var(--green);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+.sheet .tip{background:var(--green2);border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0 0}
+.sheet .src{font-size:13px;color:var(--mute);margin-top:14px}
+.sheet .acts2{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+</style>
+<style>
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 20px -14px #0006;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px))}
+.dock .wrap{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+.dock .info{flex:1 1 200px;font-size:14px;color:var(--mute);line-height:1.4}
+.dock .info b{color:var(--ink);font-size:15px}
+.dock .info.ok b{color:var(--green)}
+.dock .bt{display:flex;gap:8px;flex-wrap:wrap}
+.dock .btn{min-height:48px}
+.dock .btn.main{min-width:10em}
+body.docked{padding-bottom:110px}
+@media(max-width:560px){.dock .bt{flex:1 1 100%}.dock .bt .btn{flex:1}.dock .info{flex-basis:100%}body.docked{padding-bottom:150px}}
+</style>
+<div class="dock" id="dock" hidden><div class="wrap"><div class="info" id="dockInfo" aria-live="polite"></div><div class="bt" id="dockBt"></div></div></div>
+<footer class="band foot">
+ <div class="wrap">
+  <p>가격은 공공데이터 조사 가격이라 실제 매장 가격과 다를 수 있어요. 알레르기 성분은 장 볼 때 포장지에서 꼭 확인해 주세요. <button class="link flink" id="infoBtn">이용 안내 및 데이터 출처</button></p>
+ </div>
+</footer>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle" hidden><div class="in" id="shIn"></div></div>
+
+<script>
+const PRICE={"3분 쇠고기짜장(200g)": {"이마트": 2180, "롯데슈퍼": 2180, "GS더프레시": 2180, "하나로마트": 1580}, "CJ 1등급 깨끗한 계란(15개)": {"이마트": 9480, "롯데슈퍼": 9990, "하나로마트": 9480}, "CJ 가쓰오우동(4인)": {"이마트": 8980, "롯데슈퍼": 8990, "GS더프레시": 8980, "하나로마트": 8980}, "CJ 행복한콩 안심아삭 콩나물(380g)": {"이마트": 1880, "GS더프레시": 1780, "하나로마트": 1880}, "감자(껍질 있는 감자, 100g)": {"이마트": 398, "롯데슈퍼": 349, "GS더프레시": 373, "하나로마트": 225}, "고구마(껍질 있는 밤고구마, 100g)": {"이마트": 548, "롯데슈퍼": 529, "GS더프레시": 767, "하나로마트": 550}, "고등어(생물, 300~500g)": {"이마트": 4980, "하나로마트": 12400}, "고향만두(900g)": {"이마트": 8380}, "곰표 밀가루 중력다목적용(1kg)": {"이마트": 1710, "롯데슈퍼": 2090, "하나로마트": 1710}, "국산콩두부 부침용(380g)": {"이마트": 5480, "하나로마트": 4700}, "국산콩두부 찌개용(380g)": {"이마트": 5480, "GS더프레시": 2750, "하나로마트": 4500}, "남양유업 맛있는우유GT(900ml)": {"이마트": 2970, "롯데슈퍼": 3200, "GS더프레시": 2980, "하나로마트": 2970}, "농심 생생우동(1개입)": {"이마트": 2010, "롯데슈퍼": 2220, "GS더프레시": 2250, "하나로마트": 2010}, "당근(흙당근, 100g)": {"이마트": 498, "롯데슈퍼": 562, "GS더프레시": 529, "하나로마트": 370}, "대림선어묵 부산어묵 마당놀이(200g)": {"롯데슈퍼": 2190, "GS더프레시": 1580}, "대림선어묵 부산어묵 마당놀이(300g)": {"이마트": 3180, "롯데슈퍼": 2690, "하나로마트": 3080}, "대파(흙대파, 500~800g)": {"이마트": 1978, "롯데슈퍼": 2291, "GS더프레시": 2052, "하나로마트": 1480}, "동원 그릴리 델리햄 김밥용(150g)": {"이마트": 3480, "하나로마트": 2680}, "동원참치 라이트스탠다드(150g)": {"GS더프레시": 2680}, "동원참치 라이트스탠다드(4캔)": {"이마트": 10280, "롯데슈퍼": 10330, "GS더프레시": 10800, "하나로마트": 10280}, "돼지고기 목살(100g)": {"이마트": 3100, "롯데슈퍼": 3980, "GS더프레시": 2480, "하나로마트": 2840}, "돼지고기 삼겹살(100g)": {"이마트": 3100, "롯데슈퍼": 3980, "GS더프레시": 2480, "하나로마트": 2640}, "마늘(깐마늘, 100g)": {"이마트": 1660, "롯데슈퍼": 1248, "GS더프레시": 1740, "하나로마트": 918}, "매일우유 오리지널(900ml)": {"이마트": 2970, "롯데슈퍼": 3290, "GS더프레시": 3180, "하나로마트": 2960}, "목초를 먹고 자란 건강한 닭이 낳은 달걀(15개)": {"롯데슈퍼": 9990, "GS더프레시": 8480, "하나로마트": 9480}, "무(줄기 없는 무, 1.5kg)": {"이마트": 1386, "롯데슈퍼": 2193, "GS더프레시": 1865}, "미정당 쌀 국물떡볶이(401g)": {"이마트": 4980, "롯데슈퍼": 3790, "GS더프레시": 4980}, "백설 고소함가득 참기름(320ml)": {"롯데슈퍼": 6440, "GS더프레시": 4980, "하나로마트": 6480}, "백설 구운소금(500g)": {"하나로마트": 2500}, "백설 소면(900g)": {"이마트": 3480, "롯데슈퍼": 2980, "GS더프레시": 4100, "하나로마트": 3480}, "백설 중력 밀가루(1kg)": {"이마트": 1650, "롯데슈퍼": 1830, "GS더프레시": 1650, "하나로마트": 1650}, "백설 카놀라유(900ml)": {"이마트": 9200, "롯데슈퍼": 9590, "GS더프레시": 5980, "하나로마트": 4750}, "백설 파스타(500g)": {"이마트": 2460, "롯데슈퍼": 3090, "GS더프레시": 3950, "하나로마트": 2500}, "백설 하얀설탕(1kg)": {"이마트": 2280, "롯데슈퍼": 2380, "GS더프레시": 2280, "하나로마트": 2280}, "백설 햄스빌 베이컨(330g)": {"이마트": 9480, "롯데슈퍼": 9490, "GS더프레시": 10980, "하나로마트": 11580}, "비비고 포기배추김치(2.6kg)": {"이마트": 28900, "하나로마트": 28980}, "사조참치 살코기 안심따개(150g)": {"하나로마트": 3180}, "사조참치 살코기 안심따개(4캔)": {"이마트": 9680, "롯데슈퍼": 7830}, "삼양라면(5개입)": {"이마트": 3080, "롯데슈퍼": 3080, "GS더프레시": 3080, "하나로마트": 3080}, "삼호어묵 안심얇은사각(400g)": {"이마트": 4680, "롯데슈퍼": 4290, "하나로마트": 4680}, "상하목장 슬로우버터 무염(100g)": {"하나로마트": 4000}, "서울우유 버터(450g)": {"이마트": 11580, "롯데슈퍼": 11580, "GS더프레시": 11580, "하나로마트": 11580}, "서울우유 체다슬라이스치즈(270g)": {"GS더프레시": 5980, "하나로마트": 7280}, "서울우유 체다슬라이스치즈(360g)": {"이마트": 8930, "롯데슈퍼": 9600, "GS더프레시": 8980, "하나로마트": 8980}, "서울우유 흰우유(1L)": {"이마트": 2970, "롯데슈퍼": 3150, "GS더프레시": 3150, "하나로마트": 2970}, "순창 100% 현미 태양초 찰고추장(1kg)": {"이마트": 22660, "롯데슈퍼": 22660, "GS더프레시": 12980, "하나로마트": 10980}, "순창 100% 현미 태양초 찰고추장(500g)": {"이마트": 14300, "롯데슈퍼": 15620, "GS더프레시": 7980, "하나로마트": 7180}, "순창 재래식안심생된장(1kg)": {"이마트": 10670, "롯데슈퍼": 10980, "GS더프레시": 6980, "하나로마트": 5980}, "스팸 클래식(200g)": {"이마트": 5580, "롯데슈퍼": 4200, "GS더프레시": 4580, "하나로마트": 4380}, "시금치(250~400g)": {"이마트": 2980, "롯데슈퍼": 3490, "GS더프레시": 3725, "하나로마트": 2320}, "신라면(5개입)": {"이마트": 4150, "롯데슈퍼": 4150, "GS더프레시": 4150, "하나로마트": 4150}, "알라 무염버터(400g)": {"이마트": 10900, "롯데슈퍼": 11570, "하나로마트": 10900}, "애호박": {"이마트": 1080, "롯데슈퍼": 1990, "GS더프레시": 1515, "하나로마트": 1541}, "양반 포기김치(1.9kg)": {"이마트": 19800, "하나로마트": 19980}, "양배추": {"이마트": 2480, "롯데슈퍼": 4990, "GS더프레시": 3980, "하나로마트": 4890}, "양송이버섯(100g)": {"이마트": 2140, "롯데슈퍼": 2326, "GS더프레시": 3730, "하나로마트": 2390}, "양조간장 501(500ml)": {"이마트": 5920, "롯데슈퍼": 6975, "GS더프레시": 6580, "하나로마트": 5920}, "양파(껍질 있는 망포장, 1.5kg)": {"이마트": 2987, "롯데슈퍼": 4091, "GS더프레시": 2655, "하나로마트": 2741}, "옛날국수 소면(900g)": {"이마트": 4480, "롯데슈퍼": 3480, "GS더프레시": 4030, "하나로마트": 3580}, "오뚜기 맛있는 국물떡볶이(424g)": {"이마트": 5980, "롯데슈퍼": 4840, "GS더프레시": 3980}, "오뚜기 옛날 미역(100g)": {"롯데슈퍼": 4990, "GS더프레시": 5900, "하나로마트": 4980}, "오뚜기 옛날 자른미역(50g)": {"롯데슈퍼": 3490, "GS더프레시": 3980, "하나로마트": 3280}, "오뚜기 참기름(320ml)": {"이마트": 8980, "롯데슈퍼": 14280, "GS더프레시": 12980, "하나로마트": 10980}, "오뚜기 토마토 케찹(500g)": {"이마트": 3880, "롯데슈퍼": 4680, "GS더프레시": 3980, "하나로마트": 3400}, "오뚜기 프레스코 스파게티(500g)": {"이마트": 2670, "롯데슈퍼": 3335, "GS더프레시": 2980, "하나로마트": 2980}, "오뚜기카레 순한맛(100g)": {"이마트": 2980, "롯데슈퍼": 2980, "GS더프레시": 2980, "하나로마트": 2380}, "오이(백다다기)": {"이마트": 797, "롯데슈퍼": 1108, "GS더프레시": 1234, "하나로마트": 704}, "적상추(100g)": {"이마트": 1203, "롯데슈퍼": 1526, "GS더프레시": 1694, "하나로마트": 1294}, "전G베이컨(200g)": {"롯데슈퍼": 3990, "하나로마트": 4630}, "진간장 금F3(860ml)": {"이마트": 7200, "롯데슈퍼": 8620, "GS더프레시": 7680, "하나로마트": 7200}, "진라면 매운맛(5개입)": {"이마트": 3950, "롯데슈퍼": 3950, "GS더프레시": 3950, "하나로마트": 3950}, "진라면 순한맛(5개입)": {"이마트": 3950, "롯데슈퍼": 3950, "GS더프레시": 3950, "하나로마트": 3850}, "청정원 담백하고 건강한 베이컨(80g)": {"GS더프레시": 2480, "하나로마트": 2480}, "청정원 미원 맛소금(500g)": {"롯데슈퍼": 3250, "GS더프레시": 3280, "하나로마트": 2750}, "청정원 스파게티(500g)": {"이마트": 2760, "롯데슈퍼": 3980, "GS더프레시": 3280, "하나로마트": 3650}, "청정원 전주 콩나물(400g)": {"이마트": 2280}, "청정원 진한 토마토 케찹(500g)": {"GS더프레시": 3580, "하나로마트": 2780}, "촉촉한 우유식빵(330g)": {"롯데슈퍼": 4180, "하나로마트": 3680}, "켈로그 콘푸로스트(600g)": {"이마트": 7780, "롯데슈퍼": 5980, "GS더프레시": 5980, "하나로마트": 5300}, "큐원 중력 밀가루(1kg)": {"GS더프레시": 1480, "하나로마트": 1680}, "큐원 하얀설탕(1kg)": {"이마트": 2250, "GS더프레시": 2580, "하나로마트": 2250}, "탕종숙식빵(420g)": {"이마트": 3980, "하나로마트": 2980}, "파스퇴르 프리미엄 홈버터(450g)": {"이마트": 10480, "GS더프레시": 10480, "하나로마트": 10480}, "포스트 콘푸라이트(600g)": {"이마트": 7770, "롯데슈퍼": 8290, "GS더프레시": 4980, "하나로마트": 5580}, "폰타나 이탈리아 캄파니아 스파게티(500g)": {"이마트": 3480, "롯데슈퍼": 4790, "GS더프레시": 2500, "하나로마트": 2700}, "폰테라 앵커버터(227g)": {"하나로마트": 7990}, "풀무원 쌀 국물떡볶이(423g)": {"이마트": 5980, "롯데슈퍼": 5990, "GS더프레시": 5980}, "풀무원 얄피꽉찬 고기만두(800g)": {"이마트": 10480, "롯데슈퍼": 6290, "GS더프레시": 9980, "하나로마트": 10480}, "풀무원 자른미역(50g)": {"GS더프레시": 3980, "하나로마트": 2980}, "풀무원 정통가쓰오우동(4인)": {"이마트": 9480, "롯데슈퍼": 8990, "GS더프레시": 9480, "하나로마트": 8480}, "해찬들 재래식 된장(1kg)": {"이마트": 10670, "롯데슈퍼": 11310, "GS더프레시": 10680, "하나로마트": 6480}, "해표 꽃소금(1kg)": {"GS더프레시": 2800, "하나로마트": 1850}, "해표 맑고 신선한 식용유(900ml)": {"이마트": 5080, "롯데슈퍼": 5830, "GS더프레시": 5980, "하나로마트": 4480}, "해표 카놀라유(900ml)": {"이마트": 9200, "롯데슈퍼": 9235, "GS더프레시": 7050, "하나로마트": 4750}, "햇반(210g)": {"이마트": 2000, "롯데슈퍼": 2250, "GS더프레시": 2100, "하나로마트": 1780}, "햇반(3개입)": {"롯데슈퍼": 5800, "GS더프레시": 6180}, "햇반(6개입)": {"롯데슈퍼": 8690, "GS더프레시": 9200, "하나로마트": 8480}, "행복한콩 부침두부(300g)": {"이마트": 1680, "GS더프레시": 1580}, "행복한콩 찌개두부(300g)": {"이마트": 1580, "GS더프레시": 1580, "하나로마트": 1180}, "토마토 (KAMIS 평균, 100g)": {"이마트": 410, "롯데슈퍼": 410, "GS더프레시": 410, "하나로마트": 410}, "피망 (KAMIS 평균, 100g)": {"이마트": 1604, "롯데슈퍼": 1604, "GS더프레시": 1604, "하나로마트": 1604}, "파프리카 1개 (KAMIS 평균)": {"이마트": 1281, "롯데슈퍼": 1281, "GS더프레시": 1281, "하나로마트": 1281}, "부추 (KAMIS 평균, 100g)": {"이마트": 934, "롯데슈퍼": 934, "GS더프레시": 934, "하나로마트": 934}, "브로콜리 1개 (KAMIS 평균)": {"이마트": 2171, "롯데슈퍼": 2171, "GS더프레시": 2171, "하나로마트": 2171}, "가지 1개 (KAMIS 평균)": {"이마트": 1084, "롯데슈퍼": 1084, "GS더프레시": 1084, "하나로마트": 1084}, "청양고추 (KAMIS 평균, 100g)": {"이마트": 1213, "롯데슈퍼": 1213, "GS더프레시": 1213, "하나로마트": 1213}, "배추 1포기 (KAMIS 평균)": {"이마트": 2632, "롯데슈퍼": 2632, "GS더프레시": 2632, "하나로마트": 2632}, "느타리버섯 (KAMIS 평균, 100g)": {"이마트": 968, "롯데슈퍼": 968, "GS더프레시": 968, "하나로마트": 968}, "새송이버섯 (KAMIS 평균, 100g)": {"이마트": 571, "롯데슈퍼": 571, "GS더프레시": 571, "하나로마트": 571}, "팽이버섯 150g (KAMIS 평균)": {"이마트": 530, "롯데슈퍼": 530, "GS더프레시": 530, "하나로마트": 530}, "물오징어 1마리 (KAMIS 평균)": {"이마트": 6227, "롯데슈퍼": 6227, "GS더프레시": 6227, "하나로마트": 6227}, "바나나 (KAMIS 평균, 100g)": {"이마트": 318, "롯데슈퍼": 318, "GS더프레시": 318, "하나로마트": 318}, "사과 1개 (KAMIS 평균)": {"이마트": 1820, "롯데슈퍼": 1820, "GS더프레시": 1820, "하나로마트": 1820}, "롯데 쉐푸드 등심 통돈까스(300g)": {"이마트": 9480, "롯데슈퍼": 9990, "GS더프레시": 8480, "하나로마트": 8980}, "동원 퀴진 크리스피 돈까스 통등심(480g)": {"이마트": 11480, "롯데슈퍼": 10990, "GS더프레시": 8480, "하나로마트": 8980}, "오뚜기 등심돈까스(500g)": {"이마트": 11480, "GS더프레시": 11480, "하나로마트": 11480}, "돼지 앞다리살 (축평원 11월 평균, 100g)": {"이마트": 1567, "롯데슈퍼": 1567, "GS더프레시": 1567, "하나로마트": 1567}, "돼지 목심 (축평원 11월 평균, 100g)": {"이마트": 2610, "롯데슈퍼": 2610, "GS더프레시": 2610, "하나로마트": 2610}, "돼지 삼겹살 (축평원 11월 평균, 100g)": {"이마트": 2795, "롯데슈퍼": 2795, "GS더프레시": 2795, "하나로마트": 2795}, "한우 설도 1등급 (축평원 11월 평균, 100g)": {"이마트": 4997, "롯데슈퍼": 4997, "GS더프레시": 4997, "하나로마트": 4997}, "한우 양지 1등급 (축평원 11월 평균, 100g)": {"이마트": 6953, "롯데슈퍼": 6953, "GS더프레시": 6953, "하나로마트": 6953}, "계란 10구 (KAMIS 평균)": {"이마트": 4064, "롯데슈퍼": 4064, "GS더프레시": 4064, "하나로마트": 4064}, "계란 30구 (KAMIS 평균)": {"이마트": 6955, "롯데슈퍼": 6955, "GS더프레시": 6955, "하나로마트": 6955}, "닭 1마리 1kg (KAMIS 평균)": {"이마트": 5025, "롯데슈퍼": 5025, "GS더프레시": 5025, "하나로마트": 5025}, "호주산 소고기 갈비살 (KAMIS 평균, 100g)": {"이마트": 3976, "롯데슈퍼": 3976, "GS더프레시": 3976, "하나로마트": 3976}, "수입 돼지 삼겹살 (KAMIS 평균, 100g)": {"이마트": 1547, "롯데슈퍼": 1547, "GS더프레시": 1547, "하나로마트": 1547}, "흰우유 1L (KAMIS 평균)": {"이마트": 2933, "롯데슈퍼": 2933, "GS더프레시": 2933, "하나로마트": 2933}, "친정엄마 순한 고춧가루(200g)": {"이마트": 15380}, "고춧가루 1kg 중국산 (KAMIS 평균)": {"이마트": 13573, "롯데슈퍼": 13573, "GS더프레시": 13573, "하나로마트": 13573}, "오뚜기 옛날 볶음참깨(200g)": {"이마트": 6570, "롯데슈퍼": 7790, "GS더프레시": 4580}, "경천 시골볶음참깨(230g)": {"이마트": 3980}, "참깨 500g 중국산 (KAMIS 평균)": {"이마트": 4949, "롯데슈퍼": 4949, "GS더프레시": 4949, "하나로마트": 4949}, "오뚜기 사과식초(900ml)": {"GS더프레시": 3780, "이마트": 3780, "롯데슈퍼": 4780, "하나로마트": 3780}, "백설 건강발효 사과식초(800ml)": {"롯데슈퍼": 4580, "이마트": 4580, "하나로마트": 4580}, "청정원 물엿(1.2kg)": {"하나로마트": 4380, "이마트": 3970}, "오뚜기 옛날 물엿(1.2kg)": {"롯데슈퍼": 6085, "이마트": 5180, "하나로마트": 4780, "GS더프레시": 5180}, "백설 요리 올리고당(1.2kg)": {"롯데슈퍼": 4985, "이마트": 6480, "하나로마트": 6480, "GS더프레시": 4580}, "해표 물엿(1.2kg)": {"하나로마트": 2980}, "큐원 요리 올리고당(1.2kg)": {"이마트": 5480, "하나로마트": 5480}, "생강 (KAMIS 평균, 100g)": {"이마트": 1170, "롯데슈퍼": 1170, "GS더프레시": 1170, "하나로마트": 1170}, "레몬 1개 (KAMIS 평균)": {"이마트": 914, "롯데슈퍼": 914, "GS더프레시": 914, "하나로마트": 914}, "순후추 100g (온라인몰 평균)": {"이마트": 8280, "롯데슈퍼": 8280, "GS더프레시": 8280, "하나로마트": 8280}, "감자전분 400g (온라인몰 평균)": {"이마트": 3100, "롯데슈퍼": 3100, "GS더프레시": 3100, "하나로마트": 3100}, "맛술 500ml (온라인몰 평균)": {"이마트": 2480, "롯데슈퍼": 2480, "GS더프레시": 2480, "하나로마트": 2480}, "맛술 900ml (온라인몰 평균)": {"이마트": 3700, "롯데슈퍼": 3700, "GS더프레시": 3700, "하나로마트": 3700}};
+const PROMO={"CJ 가쓰오우동(4인)": {"GS더프레시": {"s": 1}, "하나로마트": {"s": 1}}, "CJ 행복한콩 안심아삭 콩나물(380g)": {"GS더프레시": {"s": 1}}, "감자(껍질 있는 감자, 100g)": {"롯데슈퍼": {"s": 1}}, "고구마(껍질 있는 밤고구마, 100g)": {"롯데슈퍼": {"s": 1, "r": 759}}, "대림선어묵 부산어묵 마당놀이(200g)": {"GS더프레시": {"s": 1}}, "대림선어묵 부산어묵 마당놀이(300g)": {"롯데슈퍼": {"s": 1}, "하나로마트": {"s": 1}}, "대파(흙대파, 500~800g)": {"GS더프레시": {"s": 1, "r": 2124}, "롯데슈퍼": {"s": 1, "r": 2590}, "하나로마트": {"s": 1}}, "돼지고기 삼겹살(100g)": {"하나로마트": {"s": 1, "r": 2790}}, "마늘(깐마늘, 100g)": {"롯데슈퍼": {"s": 1, "r": 1698}, "하나로마트": {"s": 1}}, "무(줄기 없는 무, 1.5kg)": {"롯데슈퍼": {"s": 1, "r": 2490}}, "미정당 쌀 국물떡볶이(401g)": {"GS더프레시": {"o": 1}}, "백설 고소함가득 참기름(320ml)": {"GS더프레시": {"s": 1}}, "백설 카놀라유(900ml)": {"GS더프레시": {"s": 1}}, "백설 햄스빌 베이컨(330g)": {"GS더프레시": {"o": 1}}, "서울우유 체다슬라이스치즈(270g)": {"GS더프레시": {"s": 1}}, "순창 100% 현미 태양초 찰고추장(1kg)": {"GS더프레시": {"s": 1}}, "순창 100% 현미 태양초 찰고추장(500g)": {"GS더프레시": {"s": 1}}, "순창 재래식안심생된장(1kg)": {"GS더프레시": {"s": 1}}, "스팸 클래식(200g)": {"GS더프레시": {"s": 1}}, "시금치(250~400g)": {"GS더프레시": {"s": 1, "r": 4470}, "하나로마트": {"s": 1, "r": 2350}}, "애호박": {"GS더프레시": {"s": 1}, "하나로마트": {"s": 1}}, "양배추": {"하나로마트": {"s": 1}}, "양송이버섯(100g)": {"롯데슈퍼": {"s": 1, "r": 2660}}, "양파(껍질 있는 망포장, 1.5kg)": {"롯데슈퍼": {"s": 1, "r": 4990}}, "오뚜기 맛있는 국물떡볶이(424g)": {"GS더프레시": {"s": 1}}, "오뚜기 프레스코 스파게티(500g)": {"GS더프레시": {"s": 1}}, "오이(백다다기)": {"롯데슈퍼": {"s": 1, "r": 1663}, "하나로마트": {"s": 1}}, "청정원 담백하고 건강한 베이컨(80g)": {"GS더프레시": {"s": 1}}, "청정원 스파게티(500g)": {"GS더프레시": {"s": 1}}, "켈로그 콘푸로스트(600g)": {"GS더프레시": {"s": 1, "r": 7780}}, "포스트 콘푸라이트(600g)": {"GS더프레시": {"s": 1}}, "풀무원 얄피꽉찬 고기만두(800g)": {"GS더프레시": {"s": 1}}, "해표 카놀라유(900ml)": {"GS더프레시": {"s": 1, "r": 9200, "o": 1}}, "햇반(3개입)": {"GS더프레시": {"s": 1}}, "행복한콩 부침두부(300g)": {"GS더프레시": {"s": 1}}, "행복한콩 찌개두부(300g)": {"GS더프레시": {"s": 1}}}
+;
+</script>
+<script>
+// 마트를 추가할 땐 여기에 한 줄, 가격표(PRICE)에 그 마트 가격만 넣으면 돼요
+const STORES=[
+  {id:'이마트',type:'대형마트',src:'참가격'},
+  {id:'롯데슈퍼',type:'동네 슈퍼',src:'참가격'},
+  {id:'GS더프레시',type:'동네 슈퍼',src:'참가격'},
+  {id:'하나로마트',type:'농협 마트',src:'참가격'}
+];
+const MARTS=STORES.map(x=>x.id);
+const TOOLS=[['pan','프라이팬'],['pot','냄비'],['micro','전자레인지'],['cooker','전기밥솥'],['air','에어프라이어'],['oven','오븐'],['steamer','찜기'],['toaster','토스터']];
+// 도구가 없을 때 대신 쓸 수 있는 것 (예: 토스터 대신 프라이팬)
+const SUB={toaster:['pan','air','oven'],oven:['air','pan'],air:['oven','pan'],steamer:['pot','micro'],cooker:['pot'],micro:['pot','pan']};
+const ALLERGENS=[['egg','계란'],['milk','우유'],['soy','대두(콩)'],['wheat','밀'],['pork','돼지고기'],['beef','쇠고기'],['chicken','닭고기'],['mackerel','고등어'],['shrimp','새우(김치 젓갈)'],['tomato','토마토'],['squid','오징어'],['peanut','땅콩'],['buckwheat','메밀'],['nuts','호두·잣']];
+
+// u: 단위, loose: 100g 단위 무게 판매, p: [상품명, 한 팩 양]
+const ING={
+  egg:{n:'계란',life:30,a:'egg',g:'pro',u:'개',p:[['계란 10구 (KAMIS 평균)',10],['계란 30구 (KAMIS 평균)',30],['CJ 1등급 깨끗한 계란(15개)',15],['목초를 먹고 자란 건강한 닭이 낳은 달걀(15개)',15]]},
+  onion:{n:'양파',life:30,g:'veg',u:'g',p:[['양파(껍질 있는 망포장, 1.5kg)',1500]]},
+  gonion:{n:'대파',life:7,g:'veg',u:'g',p:[['대파(흙대파, 500~800g)',650]]},
+  potato:{n:'감자',life:30,g:'veg',u:'g',loose:1,p:[['감자(껍질 있는 감자, 100g)',100]]},
+  carrot:{n:'당근',life:14,g:'veg',u:'g',loose:1,p:[['당근(흙당근, 100g)',100]]},
+  cabbage:{n:'양배추',life:14,g:'veg',u:'g',p:[['양배추',1500]]},
+  zucchini:{n:'애호박',life:5,g:'veg',u:'개',p:[['애호박',1]]},
+  sprout:{n:'콩나물',life:3,a:'soy',g:'veg',u:'g',p:[['CJ 행복한콩 안심아삭 콩나물(380g)',380],['청정원 전주 콩나물(400g)',400]]},
+  tofu:{n:'두부',life:5,a:'soy',g:'pro',u:'g',p:[['행복한콩 찌개두부(300g)',300],['행복한콩 부침두부(300g)',300],['국산콩두부 찌개용(380g)',380],['국산콩두부 부침용(380g)',380]]},
+  belly:{n:'삼겹살',life:3,a:'pork',g:'pro',u:'g',loose:1,p:[['돼지 삼겹살 (축평원 11월 평균, 100g)',100],['수입 돼지 삼겹살 (KAMIS 평균, 100g)',100],['돼지고기 삼겹살(100g)',100]]},
+  neck:{n:'돼지고기 (앞다리·목살)',life:3,a:'pork',g:'pro',u:'g',loose:1,p:[['돼지 앞다리살 (축평원 11월 평균, 100g)',100],['돼지 목심 (축평원 11월 평균, 100g)',100],['돼지고기 목살(100g)',100]]},
+  rice:{n:'밥(햇반)',g:'carb',u:'개',p:[['햇반(6개입)',6],['햇반(3개입)',3],['햇반(210g)',1]]},
+  kimchi:{n:'김치',life:60,a:'shrimp',g:'proc',u:'g',p:[['양반 포기김치(1.9kg)',1900],['비비고 포기배추김치(2.6kg)',2600]]},
+  ramen:{n:'라면',a:'wheat soy',g:'carb',u:'개',p:[['삼양라면(5개입)',5],['진라면 순한맛(5개입)',5],['진라면 매운맛(5개입)',5],['신라면(5개입)',5]]},
+  tuna:{n:'참치캔',a:'soy',g:'proc',u:'캔',p:[['사조참치 살코기 안심따개(4캔)',4],['동원참치 라이트스탠다드(4캔)',4],['동원참치 라이트스탠다드(150g)',1],['사조참치 살코기 안심따개(150g)',1]]},
+  spam:{n:'스팸',a:'pork',g:'proc',u:'g',p:[['스팸 클래식(200g)',200]]},
+  fishcake:{n:'어묵',life:7,a:'wheat soy',g:'proc',u:'g',p:[['대림선어묵 부산어묵 마당놀이(200g)',200],['대림선어묵 부산어묵 마당놀이(300g)',300],['삼호어묵 안심얇은사각(400g)',400]]},
+  dumpling:{n:'만두',life:90,a:'wheat soy pork',g:'proc',u:'g',p:[['풀무원 얄피꽉찬 고기만두(800g)',800],['고향만두(900g)',900]]},
+  curry:{n:'카레가루',a:'wheat milk soy pork beef',g:'proc',u:'g',p:[['오뚜기카레 순한맛(100g)',100]]},
+  jjajang:{n:'3분 짜장',a:'wheat soy pork beef',g:'proc',u:'개',p:[['3분 쇠고기짜장(200g)',1]]},
+  tteok:{n:'떡볶이 키트',a:'wheat soy',g:'proc',u:'팩',p:[['오뚜기 맛있는 국물떡볶이(424g)',1],['미정당 쌀 국물떡볶이(401g)',1],['풀무원 쌀 국물떡볶이(423g)',1]]},
+  pasta:{n:'스파게티면',a:'wheat',g:'carb',u:'g',p:[['백설 파스타(500g)',500],['오뚜기 프레스코 스파게티(500g)',500],['폰타나 이탈리아 캄파니아 스파게티(500g)',500],['청정원 스파게티(500g)',500]]},
+  somen:{n:'소면',a:'wheat',g:'carb',u:'g',p:[['백설 소면(900g)',900],['옛날국수 소면(900g)',900]]},
+  udon:{n:'우동',a:'wheat soy',g:'carb',u:'인분',p:[['풀무원 정통가쓰오우동(4인)',4],['CJ 가쓰오우동(4인)',4],['농심 생생우동(1개입)',1]]},
+  milk:{n:'우유',life:5,a:'milk',g:'proc',u:'ml',p:[['흰우유 1L (KAMIS 평균)',1000],['서울우유 흰우유(1L)',1000],['매일우유 오리지널(900ml)',900],['남양유업 맛있는우유GT(900ml)',900]]},
+  bread:{n:'식빵',life:5,a:'wheat milk egg soy',g:'carb',u:'g',p:[['탕종숙식빵(420g)',420],['촉촉한 우유식빵(330g)',330]]},
+  cheese:{n:'슬라이스치즈',life:21,a:'milk',g:'proc',u:'g',p:[['서울우유 체다슬라이스치즈(270g)',270],['서울우유 체다슬라이스치즈(360g)',360]]},
+  cereal:{n:'시리얼',a:'wheat',g:'carb',u:'g',p:[['켈로그 콘푸로스트(600g)',600],['포스트 콘푸라이트(600g)',600]]},
+  spinach:{n:'시금치',life:3,g:'veg',u:'g',p:[['시금치(250~400g)',325]]},
+  cucumber:{n:'오이',life:5,g:'veg',u:'개',p:[['오이(백다다기)',1]]},
+  lettuce:{n:'적상추',life:3,g:'veg',u:'g',loose:1,p:[['적상추(100g)',100]]},
+  mushroom:{n:'양송이버섯',life:4,g:'veg',u:'g',loose:1,p:[['양송이버섯(100g)',100]]},
+  radish:{n:'무',life:14,g:'veg',u:'g',p:[['무(줄기 없는 무, 1.5kg)',1500]]},
+  seaweed:{n:'자른미역',g:'proc',u:'g',p:[['오뚜기 옛날 자른미역(50g)',50],['풀무원 자른미역(50g)',50],['오뚜기 옛날 미역(100g)',100]]},
+  mackerel:{n:'고등어',life:2,a:'mackerel',g:'pro',u:'마리',p:[['고등어(생물, 300~500g)',1]]},
+  sweetpot:{n:'고구마',life:30,g:'veg',u:'g',loose:1,p:[['고구마(껍질 있는 밤고구마, 100g)',100]]},
+  garlic:{n:'깐마늘',life:14,g:'veg',u:'g',loose:1,p:[['마늘(깐마늘, 100g)',100]]},
+  bacon:{n:'베이컨',life:7,a:'pork',g:'pro',u:'g',p:[['청정원 담백하고 건강한 베이컨(80g)',80],['전G베이컨(200g)',200],['백설 햄스빌 베이컨(330g)',330]]},
+  ketchup:{n:'케첩',a:'tomato',g:'proc',u:'g',p:[['오뚜기 토마토 케찹(500g)',500],['청정원 진한 토마토 케찹(500g)',500]]},
+  flour:{n:'밀가루',a:'wheat',g:'carb',u:'g',p:[['백설 중력 밀가루(1kg)',1000],['곰표 밀가루 중력다목적용(1kg)',1000],['큐원 중력 밀가루(1kg)',1000]]},
+  butter:{n:'버터',a:'milk',g:'proc',u:'g',p:[['상하목장 슬로우버터 무염(100g)',100],['폰테라 앵커버터(227g)',227],['알라 무염버터(400g)',400],['서울우유 버터(450g)',450],['파스퇴르 프리미엄 홈버터(450g)',450]]},
+  tomato:{n:'토마토',g:'veg',a:'tomato',life:7,u:'g',loose:1,p:[['토마토 (KAMIS 평균, 100g)',100]]},
+  pepper:{n:'피망',g:'veg',life:7,u:'g',loose:1,p:[['피망 (KAMIS 평균, 100g)',100]]},
+  paprika:{n:'파프리카',g:'veg',life:7,u:'개',p:[['파프리카 1개 (KAMIS 평균)',1]]},
+  chive:{n:'부추',g:'veg',life:4,u:'g',loose:1,p:[['부추 (KAMIS 평균, 100g)',100]]},
+  perilla:{n:'깻잎',g:'veg',life:4,u:'g',loose:1,p:[['깻잎(100g)',100]]},
+  broccoli:{n:'브로콜리',g:'veg',life:5,u:'개',p:[['브로콜리 1개 (KAMIS 평균)',1]]},
+  eggplant:{n:'가지',g:'veg',life:5,u:'개',p:[['가지 1개 (KAMIS 평균)',1]]},
+  chili:{n:'청양고추',g:'veg',life:10,u:'g',loose:1,p:[['청양고추 (KAMIS 평균, 100g)',100]]},
+  napa:{n:'배추',g:'veg',life:14,u:'g',p:[['배추(1.5~2kg)',1750],['배추 1포기 (KAMIS 평균)',1750]]},
+  oyster:{n:'느타리버섯',g:'veg',life:4,u:'g',loose:1,p:[['느타리버섯 (KAMIS 평균, 100g)',100]]},
+  kingoyster:{n:'새송이버섯',g:'veg',life:7,u:'g',loose:1,p:[['새송이버섯 (KAMIS 평균, 100g)',100]]},
+  enoki:{n:'팽이버섯',g:'veg',life:5,u:'봉',p:[['팽이버섯 150g (KAMIS 평균)',1]]},
+  squid:{n:'오징어',g:'pro',a:'squid',life:2,u:'마리',p:[['물오징어 1마리 (KAMIS 평균)',1]]},
+  banana:{n:'바나나',g:'veg',life:5,u:'g',loose:1,p:[['바나나 (KAMIS 평균, 100g)',100]]},
+  apple:{n:'사과',g:'veg',life:30,u:'개',p:[['사과 1개 (KAMIS 평균)',1]]},
+  tonkatsu:{n:'돈까스',g:'proc',a:'wheat pork egg milk soy',u:'g',p:[['롯데 쉐푸드 등심 통돈까스(300g)',300],['동원 퀴진 크리스피 돈까스 통등심(480g)',480],['오뚜기 등심돈까스(500g)',500]]},
+  beef:{n:'소고기 (불고기·장조림용)',g:'pro',a:'beef',life:3,u:'g',loose:1,p:[['한우 설도 1등급 (축평원 11월 평균, 100g)',100],['호주산 소고기 갈비살 (KAMIS 평균, 100g)',100]]},
+  chicken:{n:'닭고기 (생닭)',g:'pro',a:'chicken',life:2,u:'g',p:[['닭 1마리 1kg (KAMIS 평균)',1000]]},
+  beefsoup:{n:'소고기 국거리',g:'pro',a:'beef',life:3,u:'g',loose:1,p:[['한우 양지 1등급 (축평원 11월 평균, 100g)',100]]},
+  ham:{n:'김밥햄',life:7,a:'pork',g:'pro',u:'g',p:[['동원 그릴리 델리햄 김밥용(150g)',150]]},
+  ginger:{n:'생강',g:'veg',life:21,u:'g',loose:1,p:[['생강 (KAMIS 평균, 100g)',100]]},
+  lemon:{n:'레몬',g:'veg',life:21,u:'개',p:[['레몬 1개 (KAMIS 평균)',1]]},
+  // 기본 양념 (집에 있으면 빼기)
+  soy:{n:'간장',a:'soy wheat',g:'sea',u:'병',sea:1,p:[['양조간장 501(500ml)',1],['진간장 금F3(860ml)',1]]},
+  gochu:{n:'고추장',a:'soy wheat',g:'sea',u:'통',sea:1,p:[['순창 100% 현미 태양초 찰고추장(500g)',1],['순창 100% 현미 태양초 찰고추장(1kg)',1]]},
+  doen:{n:'된장',a:'soy wheat',g:'sea',u:'통',sea:1,p:[['순창 재래식안심생된장(1kg)',1],['해찬들 재래식 된장(1kg)',1]]},
+  oil:{n:'식용유',g:'sea',u:'병',sea:1,p:[['해표 맑고 신선한 식용유(900ml)',1],['백설 카놀라유(900ml)',1],['해표 카놀라유(900ml)',1]]},
+  sugar:{n:'설탕',g:'sea',u:'봉',sea:1,p:[['백설 하얀설탕(1kg)',1],['큐원 하얀설탕(1kg)',1]]},
+  salt:{n:'소금',g:'sea',u:'봉',sea:1,p:[['해표 꽃소금(1kg)',1],['청정원 미원 맛소금(500g)',1],['백설 구운소금(500g)',1]]},
+  sesame:{n:'참기름',g:'sea',u:'병',sea:1,p:[['백설 고소함가득 참기름(320ml)',1],['오뚜기 참기름(320ml)',1]]},
+  sesameseed:{n:'통깨',g:'sea',u:'봉',sea:1,p:[['오뚜기 옛날 볶음참깨(200g)',1],['경천 시골볶음참깨(230g)',1],['참깨 500g 중국산 (KAMIS 평균)',1]]},
+  gochugaru:{n:'고춧가루',g:'sea',u:'봉',sea:1,p:[['친정엄마 순한 고춧가루(200g)',1],['고춧가루 1kg 중국산 (KAMIS 평균)',1]]},
+  vinegar:{n:'식초',g:'sea',u:'병',sea:1,p:[['오뚜기 사과식초(900ml)',1],['백설 건강발효 사과식초(800ml)',1]]},
+  oligo:{n:'올리고당·물엿',g:'sea',u:'병',sea:1,p:[['청정원 물엿(1.2kg)',1],['오뚜기 옛날 물엿(1.2kg)',1],['백설 요리 올리고당(1.2kg)',1],['해표 물엿(1.2kg)',1],['큐원 요리 올리고당(1.2kg)',1]]},
+  // est: 공공 조사 가격이 없어 온라인몰 판매가 평균으로 넣은 것 (정확하지 않음)
+  blackpep:{n:'후추',g:'sea',u:'통',sea:1,est:1,p:[['순후추 100g (온라인몰 평균)',1]]},
+  starch:{n:'전분',g:'sea',u:'봉',sea:1,est:1,p:[['감자전분 400g (온라인몰 평균)',1]]},
+  mirin:{n:'맛술',g:'sea',u:'병',sea:1,est:1,p:[['맛술 500ml (온라인몰 평균)',1],['맛술 900ml (온라인몰 평균)',1]]}
+};
+
+// slot: m=점심·저녁, b=아침. i: 1인분 재료량. s: 쓰는 양념
+const RECIPES=[
+  {id:'omurice',t:'pan',n:'오므라이스',c:'양식',slot:'m',min:20,i:{egg:2,onion:40,carrot:20,ham:30,ketchup:40,rice:1},s:['oil']},
+  {id:'carbo',t:'pot pan',n:'카르보나라',c:'이탈리아',src:'TheMealDB',slot:'m',min:20,i:{pasta:100,bacon:50,egg:1,cheese:18,garlic:10},s:['oil','salt']},
+  {id:'baconpotato',t:'pan',n:'감자 베이컨볶음 정식',c:'양식',slot:'m',min:20,i:{potato:150,bacon:40,onion:40,rice:1},s:['oil','salt']},
+  {id:'frtoast',t:'pan',n:'프렌치토스트',c:'양식',slot:'b',min:10,i:{bread:70,egg:1,milk:50},s:['sugar','oil']},
+  {id:'placky',t:'pan',n:'감자 팬케이크 (플라츠키)',c:'슬로바키아',src:'TheMealDB',slot:'m',min:30,i:{potato:250,onion:40,garlic:10,egg:1,flour:15},s:['oil','salt']},
+  {id:'trinxat',t:'pot pan',n:'양배추 감자 베이컨 볶음 (트린샤트)',c:'스페인',src:'TheMealDB',slot:'m',min:30,i:{cabbage:150,potato:150,bacon:40,garlic:10},s:['oil','salt']},
+  {id:'migas',t:'pan',n:'미가스 (빵 돼지고기 볶음)',c:'스페인',src:'TheMealDB',slot:'m',min:20,i:{bread:80,garlic:10,neck:60,egg:1},s:['oil','salt']},
+  {id:'breadomelette',t:'pan',n:'브레드 오믈렛',c:'인도',src:'TheMealDB',slot:'b',min:10,i:{bread:70,egg:2},s:['oil','salt']},
+  {id:'nalesniki',t:'pan',n:'폴란드 팬케이크 (날레시니키)',c:'폴란드',src:'TheMealDB',slot:'b',min:20,i:{flour:40,egg:1,milk:80,butter:10},s:['sugar','salt']},
+  {id:'kimchistew',t:'pot',n:'김치찌개',slot:'m',min:25,i:{kimchi:150,neck:80,tofu:100,gonion:20,rice:1}},
+  {id:'doenstew',t:'pot',n:'된장찌개',slot:'m',min:25,i:{tofu:100,zucchini:.3,onion:50,potato:80,gonion:15,rice:1},s:['doen']},
+  {id:'jeyuk',t:'pan',n:'제육볶음',slot:'m',min:25,i:{neck:150,onion:70,gonion:20,carrot:30,rice:1},s:['gochu','soy','sugar','oil']},
+  {id:'ssam',t:'pan',n:'삼겹살 상추쌈',slot:'m',min:20,i:{belly:150,lettuce:60,garlic:15,rice:1},s:['doen']},
+  {id:'eggroll',t:'pan',n:'계란말이 정식',slot:'m',min:15,i:{egg:3,gonion:15,carrot:20,rice:1},s:['oil','salt']},
+  {id:'tunarice',t:'pan',n:'참치김치볶음밥',slot:'m',min:15,i:{tuna:.5,kimchi:100,egg:1,onion:40,rice:1},s:['oil']},
+  {id:'spamdon',t:'pan',n:'스팸 계란덮밥',slot:'m',min:15,i:{spam:70,egg:2,onion:40,rice:1},s:['soy','oil']},
+  {id:'curry',t:'pot',c:'일식',n:'카레라이스',slot:'m',min:30,i:{curry:20,potato:100,carrot:50,onion:70,neck:60,rice:1},s:['oil']},
+  {id:'jjajang',t:'micro|pan',c:'중식',n:'짜장덮밥',slot:'m',min:5,i:{jjajang:1,egg:1,rice:1},s:['oil']},
+  {id:'fishcakeset',t:'pan',n:'어묵볶음 정식',slot:'m',min:15,i:{fishcake:100,onion:40,carrot:20,egg:1,rice:1},s:['soy','sugar','oil']},
+  {id:'ramen',t:'pot',c:'분식',n:'계란 라면',slot:'m',min:5,i:{ramen:1,egg:1,gonion:15}},
+  {id:'tteok',t:'pot|pan',c:'분식',n:'국물떡볶이',slot:'m',min:15,i:{tteok:.5,fishcake:50,egg:1,cabbage:60,gonion:15}},
+  {id:'mandu',t:'pot',c:'분식',n:'만둣국',slot:'m',min:15,i:{dumpling:200,egg:1,gonion:15},s:['soy']},
+  {id:'noodle',t:'pot',n:'잔치국수',slot:'m',min:20,i:{somen:100,zucchini:.3,egg:1,gonion:15},s:['soy']},
+  {id:'udon',t:'pot',c:'일식',n:'어묵 우동',slot:'m',min:10,i:{udon:1,fishcake:40,gonion:15}},
+  {id:'aglio',t:'pot pan',c:'양식',n:'마늘 버섯 파스타',slot:'m',min:15,i:{pasta:100,garlic:25,mushroom:50},s:['oil','salt']},
+  {id:'miyeok',t:'pot',n:'참치 미역국 정식',slot:'m',min:25,i:{seaweed:8,tuna:.5,garlic:10,rice:1},s:['soy','sesame']},
+  {id:'mackerel',t:'pan|air|oven',n:'고등어구이 정식',slot:'m',min:20,i:{mackerel:.5,cucumber:.5,rice:1},s:['oil','salt']},
+  {id:'bibim',t:'pot pan',n:'나물 비빔밥',slot:'m',min:25,i:{spinach:80,sprout:70,carrot:30,egg:1,rice:1},s:['gochu','sesame']},
+  {id:'sproutsoup',t:'pot',n:'콩나물국밥',slot:'m',min:20,i:{sprout:120,egg:1,gonion:20,garlic:10,rice:1},s:['salt']},
+  {id:'odengtang',t:'pot',n:'어묵탕 정식',slot:'m',min:25,i:{fishcake:120,radish:120,gonion:15,rice:1},s:['soy']},
+  {id:'potatojorim',t:'pot|pan',n:'감자조림 정식',slot:'m',min:25,i:{potato:150,egg:1,rice:1},s:['soy','sugar','oil']},
+  {id:'cabbagedon',t:'pan',n:'양배추 참치덮밥',slot:'m',min:15,i:{cabbage:120,tuna:.5,egg:1,rice:1},s:['soy','oil']},
+  {id:'f137',t:'pot',n:'된장 두부찌개',src:'식약처',slot:'m',min:25,i:{tofu:80,neck:40,kimchi:35,gonion:5,rice:1},s:['doen']},
+  {id:'f181',t:'pan',n:'양배추감자전 정식',src:'식약처',slot:'m',min:25,i:{potato:100,cabbage:150,carrot:15,tofu:20,neck:30,flour:45,egg:1,rice:1},s:['oil','soy']},
+  {id:'f411',t:'pan',n:'카레감자전 정식',src:'식약처',slot:'m',min:25,i:{potato:150,flour:50,curry:15,onion:70,rice:1},s:['oil','soy','sugar']},
+  {id:'f695',t:'pan',n:'애호박장떡말이밥',src:'식약처',slot:'m',min:25,i:{rice:1,zucchini:.2,onion:20,flour:50},s:['gochu','sesame','salt']},
+  {id:'f738',t:'steamer|micro|pot',n:'찬밥 김치 달걀찜',src:'식약처',slot:'m',min:20,i:{egg:2,rice:1,kimchi:40,carrot:10,onion:10,gonion:10},s:['salt']},
+  {id:'f919',t:'pan|pot',n:'버섯 리조또',c:'양식',src:'식약처',slot:'m',min:25,i:{rice:1,mushroom:30,garlic:4,cheese:10,butter:5},s:['oil','salt']},
+  {id:'f975',t:'pot',n:'시금치 당근 수제비',src:'식약처',slot:'m',min:30,i:{flour:80,spinach:20,carrot:20,potato:30,zucchini:.2,gonion:10,garlic:5},s:['soy','salt']},
+  {id:'f993',t:'pan',n:'시금치 돼지고기 볶음 정식',c:'중식',src:'식약처',slot:'m',min:20,i:{neck:80,spinach:50,gonion:10,rice:1},s:['soy','oil']},
+  {id:'f1006',t:'pan pot|steamer|micro',n:'감자 주먹밥',src:'식약처',slot:'m',min:25,i:{potato:80,rice:1,carrot:20,spinach:20,egg:1},s:['sesame','salt']},
+  {id:'f784',t:'pan',n:'두부 채소 볶음밥',src:'식약처',slot:'m',min:20,i:{rice:1,tofu:70,carrot:10,potato:10,cucumber:.1,zucchini:.1},s:['soy','sesame','salt']},
+  {id:'f3065',t:'pot',n:'감자미역국 정식',src:'식약처',slot:'m',min:25,i:{seaweed:3,potato:80,garlic:3,rice:1},s:['sesame','soy']},
+  {id:'f3000',t:'pan',n:'김치 양배추볶음 정식',src:'식약처',slot:'m',min:15,i:{kimchi:90,cabbage:75,onion:50,gonion:5,garlic:3,rice:1},s:['soy','sesame']},
+  {id:'f800',t:'pan',n:'양송이 달걀 크레페',c:'양식',src:'식약처',slot:'b',min:25,i:{mushroom:15,egg:1,cheese:18,flour:40,milk:80,onion:10,potato:20},s:['sugar','oil']},
+  {id:'f3094',t:'steamer|micro|pot',n:'시금치 계란찜과 밥',src:'식약처',slot:'b',min:20,i:{egg:2,spinach:20,milk:20,rice:1},s:['salt']},
+  {id:'kbokkeum',n:'김치볶음밥',t:'pan',slot:'m',min:15,i:{kimchi:100,rice:1,egg:1,gonion:10},s:['oil','sesame']},
+  {id:'eggfried',n:'계란볶음밥',t:'pan',slot:'m',min:10,i:{egg:2,rice:1,gonion:20,carrot:20},s:['oil','soy','salt']},
+  {id:'spamkimchi',n:'스팸 김치볶음밥',t:'pan',slot:'m',min:15,i:{spam:60,kimchi:80,rice:1,egg:1},s:['oil']},
+  {id:'tofujorim',n:'두부조림 정식',t:'pan|pot',slot:'m',min:20,i:{tofu:150,gonion:10,garlic:5,rice:1},s:['soy','sugar','oil']},
+  {id:'hobakjeon',n:'애호박전 정식',t:'pan',slot:'m',min:20,i:{zucchini:.5,egg:1,flour:20,rice:1},s:['oil','salt']},
+  {id:'kimchijeon',n:'김치전',t:'pan',slot:'m',min:15,i:{kimchi:100,flour:60,onion:30},s:['oil']},
+  {id:'gamjachae',n:'감자채볶음 정식',t:'pan',slot:'m',min:20,i:{potato:150,carrot:20,onion:30,rice:1},s:['oil','salt']},
+  {id:'rabokki',n:'라볶이',c:'분식',t:'pot|pan',slot:'m',min:15,i:{ramen:1,tteok:.5,fishcake:40,cabbage:50,egg:1},s:['gochu','sugar']},
+  {id:'eomukguk',n:'어묵국 정식',t:'pot',slot:'m',min:20,i:{fishcake:100,radish:80,gonion:10,rice:1},s:['soy']},
+  {id:'sproutpork',n:'콩나물 돼지불고기',t:'pan',slot:'m',min:20,i:{sprout:100,neck:100,onion:40,gonion:10,rice:1},s:['gochu','soy','sugar']},
+  {id:'dubukimchi',n:'두부김치',t:'pan pot|micro',slot:'m',min:20,i:{tofu:150,kimchi:100,neck:50,onion:30,rice:1},s:['oil','sugar']},
+  {id:'buttereggrice',n:'버터 간장 계란밥',t:'pan|micro',slot:'b',min:5,i:{egg:1,butter:10,rice:1},s:['soy']},
+  {id:'cheesesand',n:'계란 치즈 샌드위치',c:'양식',t:'pan',slot:'b',min:10,i:{bread:70,egg:1,cheese:18,cucumber:.3},s:['oil']},
+  {id:'garlicbread',n:'마늘빵과 우유',c:'양식',t:'oven|air|toaster|pan',slot:'b',min:10,i:{bread:70,butter:15,garlic:10,milk:200},s:['sugar']},
+  {id:'potatosoup',n:'감자수프',c:'양식',t:'pot',slot:'b',min:25,i:{potato:150,onion:40,milk:150,butter:10},s:['salt']},
+  {id:'f914',n:'돼지고기 토마토 두부볶음 정식',c:'중식',src:'식약처',t:'pan',slot:'m',min:20,i:{neck:80,tofu:80,tomato:150,gonion:10,rice:1},s:['soy','oil']},
+  {id:'f966',n:'배추 달걀볶음 정식',c:'중식',src:'식약처',t:'pan',slot:'m',min:20,i:{napa:150,egg:2,neck:50,gonion:10,rice:1},s:['soy','oil']},
+  {id:'f3067',n:'배추된장국 정식',src:'식약처',t:'pot',slot:'m',min:25,i:{napa:80,tofu:60,onion:30,gonion:10,chili:5,garlic:3,rice:1},s:['doen','sesame']},
+  {id:'f674',n:'감자 느타리버섯국 정식',src:'식약처',t:'pot',slot:'m',min:25,i:{potato:80,oyster:50,tofu:30,gonion:10,garlic:3,rice:1},s:['salt']},
+  {id:'f37',n:'버섯 된장국 정식',src:'식약처',t:'pot pan',slot:'m',min:25,i:{tofu:60,oyster:40,potato:40,onion:30,gonion:10,rice:1},s:['doen']},
+  {id:'f840',n:'카레소스 두부 스테이크',src:'식약처',t:'pan pot',slot:'m',min:30,i:{tofu:150,zucchini:.2,mushroom:30,eggplant:.3,paprika:.3,apple:.3,potato:60,curry:15,rice:1},s:['oil']},
+  {id:'f3007',n:'토마토 된장국 정식',src:'식약처',t:'pot',slot:'m',min:25,i:{tomato:100,tofu:60,onion:30,gonion:5,chili:5,rice:1},s:['doen']},
+  {id:'f394',n:'삼겹살 토마토 꼬치구이',src:'식약처',t:'pan|air|oven',slot:'m',min:25,i:{belly:150,tomato:100,gonion:30,garlic:10,chili:15,rice:1},s:['salt']},
+  {id:'f3182',n:'시금치 토마토무침과 계란밥',src:'식약처',t:'pot pan|micro',slot:'b',min:15,i:{spinach:80,tomato:60,egg:1,rice:1},s:['sesame','salt']},
+  {id:'ojing',n:'오징어볶음',t:'pan',slot:'m',min:20,i:{squid:.5,onion:50,cabbage:50,carrot:20,gonion:10,chili:5,rice:1},s:['gochu','soy','sugar','oil']},
+  {id:'buchujeon',n:'부추전',t:'pan',slot:'m',min:15,i:{chive:80,flour:60,onion:30,chili:5},s:['oil','salt']},
+  {id:'tomatoegg',n:'토마토 달걀볶음 덮밥',c:'중식',t:'pan',slot:'m',min:10,i:{tomato:200,egg:2,gonion:10,rice:1},s:['sugar','salt','oil']},
+  {id:'gaji',n:'가지볶음 정식',t:'pan',slot:'m',min:15,i:{eggplant:1,onion:30,gonion:10,garlic:5,rice:1},s:['soy','sugar','oil']},
+  {id:'beoseot',n:'버섯볶음 정식',t:'pan',slot:'m',min:15,i:{kingoyster:80,oyster:50,onion:30,rice:1},s:['soy','oil','sesame']},
+  {id:'enokiegg',n:'팽이버섯 계란국 정식',t:'pot',slot:'m',min:10,i:{enoki:.5,egg:1,gonion:10,rice:1},s:['soy','salt']},
+  {id:'broccolirice',n:'브로콜리 계란볶음밥',t:'pan pot|micro',slot:'m',min:15,i:{broccoli:.5,egg:2,garlic:5,rice:1},s:['oil','salt']},
+  {id:'tomatopasta',n:'생토마토 파스타',c:'양식',t:'pot pan',slot:'m',min:25,i:{pasta:100,tomato:200,garlic:10,onion:40},s:['oil','salt','sugar']},
+  {id:'gochujapchae',n:'파프리카 돼지고기 볶음',c:'중식',t:'pan',slot:'m',min:15,i:{neck:80,paprika:.5,pepper:50,onion:40,rice:1},s:['soy','oil']},
+  {id:'perillajeyuk',n:'깻잎 제육 쌈밥',t:'pan',slot:'m',min:25,i:{neck:120,perilla:20,onion:50,gonion:10,rice:1},s:['gochu','soy','sugar','oil']},
+  {id:'tomatotoast',n:'토마토 계란 토스트',c:'양식',t:'pan',slot:'b',min:10,i:{bread:70,egg:1,tomato:80,cheese:18},s:['oil']},
+  {id:'bananatoast',n:'바나나 토스트와 우유',c:'양식',t:'pan|toaster',slot:'b',min:5,i:{bread:70,banana:120,milk:200}},
+  {id:'applecereal',n:'사과 시리얼',c:'양식',slot:'b',min:3,i:{cereal:40,milk:200,apple:.5}},
+  {id:'katsudon',n:'가츠동',c:'일식',t:'pan|air pan',slot:'m',min:20,i:{tonkatsu:150,onion:50,egg:2,gonion:10,rice:1},s:['soy','sugar','oil']},
+  {id:'katsucurry',n:'돈까스 카레',c:'일식',t:'pan|air pot',slot:'m',min:30,i:{tonkatsu:150,curry:20,onion:70,potato:80,carrot:30,rice:1},s:['oil']},
+  {id:'yakiudon',n:'야키우동',c:'일식',t:'pan',slot:'m',min:15,i:{udon:1,neck:50,cabbage:80,onion:30,carrot:20,gonion:10},s:['soy','sugar','oil']},
+  {id:'okonomi',n:'오코노미야키',c:'일식',t:'pan',slot:'m',min:20,i:{cabbage:150,flour:50,egg:1,bacon:30,gonion:10,ketchup:20},s:['soy','oil']},
+  {id:'tamagodon',n:'타마고동 (계란덮밥)',c:'일식',t:'pan',slot:'m',min:10,i:{egg:2,onion:50,gonion:10,rice:1},s:['soy','sugar']},
+  {id:'mapo',n:'마파두부 덮밥',c:'중식',t:'pan',slot:'m',min:20,i:{tofu:150,neck:50,gonion:15,garlic:5,chili:5,rice:1},s:['gochu','soy','sugar','oil']},
+  {id:'kimchiramen',n:'김치 라면',c:'분식',t:'pot',slot:'m',min:5,i:{ramen:1,kimchi:60,egg:1,gonion:10}},
+  {id:'dakbokkeum',n:'닭볶음탕',t:'pot',slot:'m',min:40,i:{chicken:250,potato:100,carrot:30,onion:50,gonion:15,garlic:10,rice:1},s:['gochu','soy','sugar']},
+  {id:'jjimdak',n:'안동찜닭',t:'pot|pan',slot:'m',min:40,i:{chicken:250,potato:80,carrot:30,onion:50,chili:5,garlic:10,rice:1},s:['soy','sugar','oil']},
+  {id:'dakgomtang',n:'닭곰탕',t:'pot',slot:'m',min:50,i:{chicken:250,gonion:20,garlic:10,rice:1},s:['salt']},
+  {id:'dakjuk',n:'닭죽',t:'pot',slot:'b',min:40,i:{chicken:120,carrot:15,gonion:10,rice:1},s:['salt','sesame']},
+  {id:'oyakodon',n:'오야코동',c:'일식',t:'pan',slot:'m',min:20,i:{chicken:150,onion:50,egg:2,gonion:10,rice:1},s:['soy','sugar']},
+  {id:'teriyaki',n:'데리야키 치킨 덮밥',c:'일식',t:'pan',slot:'m',min:25,i:{chicken:200,onion:40,gonion:10,rice:1},s:['soy','sugar','oil']},
+  {id:'chickencurry',n:'치킨 카레',c:'일식',t:'pot',slot:'m',min:35,i:{chicken:150,curry:20,potato:80,carrot:30,onion:70,rice:1},s:['oil']},
+  {id:'chickenstew',n:'닭고기 토마토 스튜',c:'양식',t:'pot',slot:'m',min:40,i:{chicken:200,tomato:150,onion:60,potato:80,garlic:10,rice:1},s:['salt','oil']},
+  {id:'garlicchicken',n:'마늘 버터 치킨 구이',c:'양식',t:'pan|air|oven',slot:'m',min:35,i:{chicken:250,butter:10,garlic:15,potato:100,broccoli:.3},s:['salt','oil']},
+  {id:'kkanpung',n:'깐풍 닭볶음 덮밥',c:'중식',t:'pan',slot:'m',min:30,i:{chicken:200,pepper:30,chili:5,garlic:10,gonion:10,rice:1},s:['soy','sugar','oil']},
+  {id:'bulgogi',n:'소불고기 덮밥',t:'pan',slot:'m',min:25,i:{beef:120,onion:50,carrot:20,kingoyster:30,gonion:10,rice:1},s:['soy','sugar','sesame']},
+  {id:'beefmiyeok',n:'소고기 미역국 정식',t:'pot',slot:'m',min:30,i:{beefsoup:60,seaweed:8,garlic:5,rice:1},s:['soy','sesame']},
+  {id:'f2967',n:'소고기 무국 정식',src:'식약처',t:'pot',slot:'m',min:30,i:{beefsoup:60,radish:100,oyster:20,gonion:10,garlic:5,rice:1},s:['soy','sesame']},
+  {id:'gyudon',n:'규동',c:'일식',t:'pan',slot:'m',min:15,i:{beef:120,onion:70,gonion:10,rice:1},s:['soy','sugar']},
+  {id:'jangjorim',n:'소고기 장조림 정식',t:'pot',slot:'m',min:40,i:{beef:100,egg:2,garlic:10,rice:1},s:['soy','sugar']},
+  {id:'suyuk',n:'돼지고기 수육과 김치',t:'pot',slot:'m',min:50,i:{neck:200,onion:50,garlic:10,gonion:20,kimchi:80,rice:1},s:['doen']},
+  {id:'sunroast',n:'선데이 로스트 (소고기 구이와 요크셔 푸딩)',c:'영국',src:'TheMealDB',t:'oven|air pot',slot:'m',min:60,i:{beef:150,potato:150,carrot:60,broccoli:.25,flour:35,egg:1,milk:50},s:['oil','salt','blackpep']},
+  {id:'bistek',n:'비스텍 (레몬 간장 소고기 조림)',c:'필리핀',src:'TheMealDB',t:'pan',slot:'m',min:30,i:{beef:120,lemon:.25,garlic:5,onion:80,rice:1},s:['soy','oil','salt','blackpep']},
+  {id:'bolani',n:'볼라니 (감자 군만두 빵)',c:'아프가니스탄',src:'TheMealDB',t:'pot pan',slot:'m',min:60,i:{flour:110,potato:220,gonion:12},s:['salt','oil','blackpep']},
+  {id:'karaage',n:'치킨 가라아게 정식',c:'일식',src:'TheMealDB',t:'pot|pan',slot:'m',min:40,i:{chicken:150,ginger:4,garlic:3,lemon:.2,rice:1},s:['soy','mirin','sugar','starch','oil']},
+  {id:'kumpir',n:'쿰피르 (치즈 버터 통감자)',c:'튀르키예',src:'TheMealDB',t:'oven|air|micro',slot:'m',min:50,i:{potato:300,butter:15,cheese:54,onion:40,paprika:.3},s:['salt','gochugaru']},
+  {id:'pantomaquet',n:'판 암 토마켓 (토마토 마늘 토스트)',c:'스페인',src:'TheMealDB',t:'toaster|pan|oven|air',slot:'b',min:10,i:{bread:70,garlic:3,tomato:150},s:['oil','salt']},
+  {id:'shakshouka',n:'샥슈카 (토마토 달걀찜)',c:'중동',src:'TheMealDB',t:'pan',slot:'b',min:20,i:{tomato:125,egg:2,garlic:8},s:['oil','salt','blackpep']},
+  {id:'tortang',n:'토르탕 탈롱 (가지 달걀부침) 정식',c:'필리핀',src:'TheMealDB',t:'pan|air pan',slot:'m',min:25,i:{eggplant:1,egg:1,rice:1},s:['salt','oil']},
+  {id:'f673',n:'찬밥 닭죽',src:'식약처',t:'pot',slot:'b',min:50,i:{rice:.5,chicken:80,potato:30,garlic:15,onion:10,carrot:8,chive:5},s:['salt','blackpep']},
+  {id:'f579',n:'콩나물부추볶음 정식',src:'식약처',t:'pot pan',slot:'m',min:20,i:{sprout:150,chive:50,onion:30,carrot:20,gonion:10,potato:50,rice:1},s:['salt','oil']},
+  {id:'f732',n:'오징어 채소말이 정식',src:'식약처',t:'steamer|pot pan',slot:'m',min:30,i:{squid:.4,cucumber:.2,paprika:.3,ketchup:8,onion:8,garlic:3,rice:1},s:['oligo','gochu']},
+  {id:'f632',n:'양배추 고기말이 정식',src:'식약처',t:'steamer|pot|micro',slot:'m',min:30,i:{cabbage:120,neck:50,tofu:50,spinach:30,egg:1,garlic:10,rice:1},s:['salt','blackpep']},
+  {id:'f3367',n:'오징어 가라아게 정식',c:'일식',src:'식약처',t:'pan pot',slot:'m',min:30,i:{squid:.4,gonion:20,garlic:10,egg:1,flour:20,tomato:20,rice:1},s:['oil','gochugaru','vinegar','sugar','starch']},
+  {id:'f1073',n:'바나나 달걀말이 (일본식)',c:'일식',src:'식약처',t:'pan',slot:'b',min:15,i:{egg:3,banana:120},s:['starch','salt','oil']},
+  {id:'f834',n:'두부 달걀전 정식',src:'식약처',t:'pan',slot:'m',min:20,i:{tofu:120,egg:1,curry:1,flour:5,chili:2,rice:1},s:['oil','salt','blackpep','soy','vinegar','sugar','sesameseed']},
+  {id:'f836',n:'두부 튀김 조림 정식',src:'식약처',t:'pan',slot:'m',min:25,i:{tofu:140,pepper:20,paprika:.1,rice:1},s:['starch','oil','soy','oligo','gochu','sesame','sesameseed']},
+  {id:'f2959',n:'소고기 가라아게 정식',c:'일식',src:'식약처',t:'pan pot',slot:'m',min:30,i:{beef:70,gonion:20,tomato:20,garlic:10,egg:1,flour:20,rice:1},s:['oil','gochugaru','vinegar','sugar','starch']},
+  {id:'cereal',t:'',c:'양식',n:'시리얼과 우유',slot:'b',min:2,i:{cereal:40,milk:200}},
+  {id:'toast',t:'pan',c:'양식',n:'계란 치즈 토스트',slot:'b',min:10,i:{bread:70,egg:1,cheese:18},s:['oil']},
+  {id:'eggrice',t:'pan|micro',n:'간장 계란밥',slot:'b',min:5,i:{egg:1,rice:1},s:['soy','sesame']},
+  {id:'sweetpot',t:'oven|air|micro|steamer',n:'군고구마와 우유',slot:'b',min:30,i:{sweetpot:150,milk:200}},
+  {id:'hamtoast',t:'toaster|pan',c:'양식',n:'햄 오이 샌드위치',slot:'b',min:10,i:{bread:70,ham:40,cucumber:.3,cheese:18}}
+];
+
+// PRICE[상품명][마트] = 원 (빌드 때 채움)
+function price(name,mart){const r=PRICE[name];return r&&r[mart]!=null?r[mart]:null}
+// 조사 기간 중 행사 표시: s 행사가, r 정상가, o 1+1
+function promo(name,mart){const r=(typeof PROMO!=='undefined'&&PROMO[name])||{};return r[mart]||{}}
+
+// 재료 하나를 need만큼 살 때 가장 싼 방법
+function buyOne(key,need,mart){
+  const d=ING[key];let best=null;
+  if(d.sea){
+    for(const [nm] of d.p){const pr=price(nm,mart);if(pr!=null&&(!best||pr<best.cost))best={lines:[{name:nm,packs:1,cost:pr,unit:pr,pm:promo(nm,mart)}],cost:pr,got:1,left:0}}
+    return best;
+  }
+  const opts=d.p.map(([nm,size])=>{const pm=promo(nm,mart);return {nm,size:pm.o?size*2:size,pr:price(nm,mart),pm}}).filter(o=>o.pr!=null);
+  if(!opts.length)return null;
+  // 큰 팩과 작은 팩을 섞어서 가장 싸게 (작은 DP)
+  const step=Math.min(...opts.map(o=>o.size))>=50?50:1;
+  const N=Math.ceil(need/step-1e-9),top=N+Math.ceil(Math.max(...opts.map(o=>o.size))/step);
+  const c=new Array(top+1).fill(Infinity),from=new Array(top+1).fill(-1);c[0]=0;
+  for(let a=1;a<=top;a++)for(let j=0;j<opts.length;j++){const s=Math.max(1,Math.round(opts[j].size/step));const v=c[Math.max(0,a-s)]+opts[j].pr;if(v<c[a]){c[a]=v;from[a]=j}}
+  let at=N;for(let a=N;a<=top;a++)if(c[a]<c[at])at=a;
+  const cnt={};let a=at,got=0;
+  while(a>0){const j=from[a];cnt[j]=(cnt[j]||0)+1;got+=opts[j].size;a=Math.max(0,a-Math.max(1,Math.round(opts[j].size/step)))}
+  const lines=Object.keys(cnt).map(j=>({name:opts[j].nm,packs:cnt[j],cost:cnt[j]*opts[j].pr,unit:opts[j].pr,pm:opts[j].pm}));
+  return {lines,cost:c[at],got,left:Math.max(0,got-need)};
+}
+
+// 재료 가격, 알레르기, 조리 도구를 모두 통과해야 추천
+function available(r,mart,home,tools,alg){
+  for(const k in r.i){if(home[k])continue;if(!ING[k].p.some(([nm])=>price(nm,mart)!=null))return false}
+  if(alg&&alg.length){const all=[...Object.keys(r.i),...(r.s||[])];
+    if(all.some(k=>(ING[k].a||'').split(' ').some(x=>alg.includes(x))))return false}
+  if(tools&&!toolPlan(r,home,tools).ok)return false
+  return true;
+}
+
+function needs(plan,people,home,stock){
+  const need={},used={};stock=stock||{};
+  for(const r of plan){if(!r)continue;
+    for(const k in r.i){if(home[k])continue;need[k]=(need[k]||0)+r.i[k]*people}
+    for(const k of (r.s||[])){if(home[k])continue;used[k]=1}}
+  for(const k in used)need[k]=1;
+  const fromStock={};
+  for(const k in need){const have=stock[k]||0;if(!have)continue;const use=Math.min(have,need[k]);fromStock[k]=use;need[k]-=use;if(need[k]<=1e-9)delete need[k]}
+  return {need,fromStock};
+}
+
+function shop(plan,people,home,mart,stock){
+  const {need,fromStock}=needs(plan,people,home,stock);let total=0;const items=[],missing=[];
+  for(const k in need){const b=buyOne(k,need[k],mart);
+    if(!b){missing.push(k);continue}
+    total+=b.cost;items.push({key:k,need:need[k],...b})}
+  return {total,items,missing,fromStock};
+}
+
+function rng(seed){let s=seed%2147483647||7;return()=>(s=s*16807%2147483647)/2147483647}
+
+function makePlan(o){
+  const {mart,budget,people,meals,days,home,tools,alg,stock,pref,seed}=o;const rand=rng(seed);
+  const ok2=r=>available(r,mart,home,tools,alg);const pool={m:RECIPES.filter(r=>r.slot==='m'&&ok2(r)),b:RECIPES.filter(r=>r.slot==='b'&&ok2(r))};
+  // 고른 음식 종류만 쓰기. 그 종류로 끼니를 다 못 채우면(한 요리 최대 2끼) 다른 종류도 섞음
+  const gen=(pref&&pref.genres)||[],mixed={m:false,b:false};
+  if(gen.length)for(const t of ['m','b']){const need=days.length*meals.filter(x=>(x==='b')===(t==='b')).length;const only=pool[t].filter(r=>gen.includes(cuisineOf(r)));
+    if(only.length*2>=need)pool[t]=only;else if(need)mixed[t]=true}
+  const slots=[];for(const d of days)for(const x of meals)slots.push(x==='b'?'b':'m');
+  const cost=p=>shop(p,people,home,mart,stock).total;
+  const pick=(type,p,i)=>{if(!pool[type].length)return null;const c=pool[type].filter(r=>p.filter(x=>x===r).length<(type==='b'?3:2)&&p[i-1]!==r&&p[i-2]!==r);const a=c.length?c:pool[type];return a[Math.floor(rand()*a.length)]};
+  const cap=t=>t==='b'?3:2;
+  const ok=(p,i,r)=>p.filter((x,j)=>j!==i&&x===r).length<cap(slots[i])&&p[i-1]!==r&&p[i+1]!==r;
+  // 예산 안이면 다양하게, 넘으면 싸게
+  // 식비의 약 95%를 목표로: 남는 돈은 더 다양하고 든든한 요리에 쓰기
+  const vb=Math.max(1500,budget/Math.max(1,slots.length)*0.6),T=budget*0.95;
+  const fitOf=r=>r?fit(r,pref):0;
+  const score=(p,c)=>{const v=new Set(p.filter(Boolean)).size,f=p.reduce((a,r)=>a+fitOf(r),0);
+    if(c>budget)return 1e6+c-f*200;
+    return Math.abs(T-c)*0.5-v*vb-f*vb*0.8};
+  let best=null,bestS=Infinity;
+  for(let t=0;t<12;t++){
+    const p=[];slots.forEach((s,i)=>p.push(pick(s,p,i)));
+    let c=cost(p),sc=score(p,c),better=true,rounds=0;
+    while(better&&rounds++<6){better=false;
+      const order=p.map((_,i)=>i).sort(()=>rand()-.5);
+      for(const i of order){const old=p[i];
+        for(const r of pool[slots[i]]){if(r===old||!ok(p,i,r))continue;p[i]=r;const nc=cost(p),ns=score(p,nc);
+          if(ns<sc-1e-6){sc=ns;c=nc;better=true}else p[i]=old;
+          if(p[i]!==old)break}}}
+    if(sc<bestS){bestS=sc;best={plan:p.slice(),cost:c}}
+  }
+  return {slots,plan:freshOrder(best.plan,slots,home),pools:{m:pool.m.length,b:pool.b.length},mixed};
+}
+
+// 가진 도구로 만들 수 있는지, 대신 쓴 도구가 뭔지
+function toolPlan(r,home,tools){
+  const have=new Set(tools),need=(r.t||'').split(' ').filter(Boolean),subs=[];
+  if(r.i.rice)need.push(home.rice?'cooker|pot':'micro|pot');
+  for(const g of need){const alts=g.split('|');
+    if(alts.some(x=>have.has(x)))continue;
+    let found=null;for(const a of alts){const s2=(SUB[a]||[]).find(x=>have.has(x));if(s2){found=[a,s2];break}}
+    if(!found)return {ok:false,subs};subs.push(found)}
+  return {ok:true,subs};
+}
+
+// ===== 요리 고르기 방식 =====
+// sel: [{id, n}] n은 몇 끼분. 끼니 칸(slot)과 상관없이 고른 요리 목록
+const RBY=Object.fromEntries(RECIPES.map(r=>[r.id,r]));
+function planToSel(plan){const sel=[];for(const r of plan){if(!r)continue;const x=sel.find(s=>s.id===r.id);if(x)x.n++;else sel.push({id:r.id,n:1})}return sel}
+function expand(sel){const out=[];for(const s of sel)for(let i=0;i<s.n;i++)out.push(RBY[s.id]);return out}
+// 칸 수 세기
+function slotCount(sel){const c={m:0,b:0};for(const s of sel)c[RBY[s.id].slot]+=s.n;return c}
+// 요일 칸에 자동 배치: 빨리 상하는 재료 먼저, 같은 요리는 붙여서 (한 번 만들어 이어 먹기)
+function place(sel,slots,home){
+  const out=slots.map(()=>null);
+  for(const type of ['m','b']){
+    const idx=slots.map((s,i)=>s===type?i:-1).filter(i=>i>=0);
+    const list=sel.filter(s=>RBY[s.id].slot===type).map(s=>({r:RBY[s.id],n:s.n})).sort((a,b)=>urgency(a.r,home)-urgency(b.r,home));
+    let j=0;for(const x of list)for(let k=0;k<x.n;k++){if(j<idx.length)out[idx[j++]]=x.r}
+  }
+  return out;
+}
+// 이 요리를 하나 더 넣으면 얼마가 더 드는지
+function extraCost(sel,id,people,home,mart,stock){
+  const base=shop(expand(sel),people,home,mart,stock).total;
+  return shop([...expand(sel),RBY[id]],people,home,mart,stock).total-base;
+}
+// 빈 칸을 가장 싸게 채우기
+function fillUp(sel,slotsNeed,pools,people,home,mart,stock,genres){
+  sel=sel.map(s=>({...s}));
+  if(genres&&genres.length){const g={};for(const t of ['m','b']){const only=pools[t].filter(r=>genres.includes(cuisineOf(r)));g[t]=only.length?only:pools[t]}pools=g}
+  for(const type of ['m','b']){
+    let have=slotCount(sel)[type];
+    while(have<slotsNeed[type]&&pools[type].length){
+      let best=null;
+      for(const r of pools[type]){const cur=sel.find(s=>s.id===r.id);if(cur&&cur.n>=3)continue;
+        const c=extraCost(sel,r.id,people,home,mart,stock)+(cur?cur.n*600:0);if(!best||c<best.c)best={r,c}}
+      if(!best)break;const cur=sel.find(s=>s.id===best.r.id);if(cur)cur.n++;else sel.push({id:best.r.id,n:1});have++;
+    }
+  }
+  return sel;
+}
+
+// 다음 주로 넘길 재료: 2주 이상 가는 것만, 양념은 그대로
+function carryOver(result,oldStock){
+  const stock={},toss=[];
+  for(const k in (oldStock||{})){const l=ING[k].life;if(ING[k].sea||!l||l>=14){const left=oldStock[k]-((result.fromStock||{})[k]||0);if(left>0.05)stock[k]=left}}
+  for(const i of result.items){const d=ING[i.key];if(d.sea){stock[i.key]=1;continue}if(i.left<=0.05)continue;
+    if(!d.life||d.life>=14)stock[i.key]=(stock[i.key]||0)+i.left;else toss.push(i.key)}
+  return {stock,toss};
+}
+
+// 음식 종류와 취향
+const MEAT=['chicken','beef','beefsoup','tonkatsu','belly','neck','spam','bacon','ham','mackerel','tuna','dumpling','squid'];
+const VEGK=['tomato','pepper','paprika','chive','perilla','broccoli','eggplant','napa','oyster','kingoyster','enoki','onion','gonion','potato','carrot','cabbage','zucchini','sprout','spinach','cucumber','lettuce','mushroom','radish','sweetpot'];
+function cuisineOf(r){const c=r.c||'한식';return ['분식','일식','중식','한식'].includes(c)?c:'양식'}
+function styleOf(r){const k=Object.keys(r.i),t=[];if(k.some(x=>MEAT.includes(x)))t.push('meat');if(!k.some(x=>MEAT.includes(x))&&k.filter(x=>VEGK.includes(x)).length>=2)t.push('veg');if(r.min<=15)t.push('quick');return t}
+// 고른 취향에 맞으면 1, 아니면 0 (고른 게 없으면 0)
+function fit(r,pref){if(!pref)return 0;let f=0;const g=pref.genres||[],t=pref.tags||[];
+  if(g.length)f+=g.includes(cuisineOf(r))?1:-0.5;
+  if(t.length){const st=styleOf(r);f+=t.filter(x=>st.includes(x)).length*1.2}
+  return f}
+
+// 빨리 상하는 재료를 쓰는 메뉴를 주 초반으로
+function urgency(r,home){let u=999;for(const k in r.i){if(home[k])continue;const l=ING[k].life;if(l&&l<u)u=l}return u}
+function freshOrder(plan,slots,home){
+  const out=plan.slice();
+  for(const type of ['m','b']){
+    const idx=slots.map((s,i)=>s===type?i:-1).filter(i=>i>=0);
+    const rs=idx.map(i=>plan[i]).sort((a,b)=>(a?urgency(a,home):999)-(b?urgency(b,home):999));
+    for(let j=1;j<rs.length;j++)if(rs[j]&&rs[j]===rs[j-1]){const k=rs.findIndex((x,q)=>q>j&&x!==rs[j]);if(k>0)[rs[j],rs[k]]=[rs[k],rs[j]]}
+    idx.forEach((i,j)=>out[i]=rs[j]);
+  }
+  return out;
+}
+
+if(typeof module!=='undefined')module.exports={cuisineOf,styleOf,fit,planToSel,expand,slotCount,place,extraCost,fillUp,RBY,toolPlan,ING,RECIPES,MARTS,STORES,carryOver,freshOrder,urgency,TOOLS,ALLERGENS,available,shop,makePlan,setPrice:p=>{globalThis.PRICE=p},setPromo:p=>{globalThis.PROMO=p}};
+</script>
+<script>
+// 메뉴별 조리 순서 (양념 양은 1인분 기준)
+const STEPS={
+omurice:['양파, 당근, 햄을 잘게 다져요.','팬에 식용유를 두르고 다진 재료를 볶다가 밥을 넣고 케첩 2큰술로 볶아요.','계란 2개를 풀어 팬에 얇게 부쳐요.','계란 위에 볶음밥을 올리고 감싸서 접시에 담고, 남은 케첩을 뿌려요.'],
+carbo:['냄비에 물을 끓이고 소금 1작은술을 넣어 스파게티를 8~10분 삶아요. 면수 반 컵은 남겨둬요.','베이컨은 잘게 썰고 마늘은 칼등으로 눌러 으깨요.','계란에 잘게 찢은 치즈와 후추를 넣고 섞어둬요.','팬에 베이컨과 마늘을 중불로 5분 볶아 노릇해지면 마늘은 건져요.','불을 약하게 줄이고 면과 면수 2큰술을 넣어 섞어요.','불을 끄고 계란물을 부어 빠르게 섞어요. 계란이 스크램블처럼 익지 않게 남은 열로만 익혀요.'],
+baconpotato:['감자는 껍질을 벗겨 얇게 채 썰고 찬물에 5분 담갔다가 물기를 빼요.','양파는 채 썰고 베이컨은 한입 크기로 썰어요.','팬에 식용유를 조금 두르고 베이컨을 볶다가 감자를 넣어 중불로 5분 볶아요.','양파를 넣고 감자가 투명해질 때까지 볶은 뒤 소금 한 꼬집으로 간해요. 밥과 함께 먹어요.'],
+frtoast:['계란 1개에 우유 50ml, 설탕 1작은술을 넣고 잘 섞어요.','식빵을 계란물에 앞뒤로 충분히 적셔요.','팬에 식용유를 조금 두르고 약불에서 앞뒤로 2분씩 노릇하게 구워요.','설탕을 살짝 뿌려 먹어요.'],
+placky:['감자는 껍질을 벗겨 강판에 갈고, 면보나 키친타월로 물기를 꼭 짜요.','양파와 마늘을 잘게 다져요.','감자, 양파, 마늘, 계란, 밀가루 1큰술, 소금 한 꼬집을 섞어 반죽해요.','팬에 식용유를 넉넉히 두르고 반죽을 한 숟가락씩 얇게 펴요.','중불에서 앞뒤로 노릇하고 바삭하게 부쳐요. 키친타월에 기름을 빼고 바로 먹어요.'],
+trinxat:['감자는 껍질을 벗겨 깍둑 썰고, 양배추는 큼직하게 썰어요.','냄비에 소금물을 끓여 감자와 양배추를 부드러워질 때까지 15~20분 삶고 물기를 빼요.','팬에 베이컨을 구워 기름을 내고, 베이컨은 잘게 썰어요.','삶은 감자와 양배추를 으깨고 다진 마늘, 소금, 후추로 간해요.','베이컨 기름을 두른 팬에 으깬 반죽을 납작하게 눌러 담고 베이컨을 올려요.','중불에서 아랫면이 노릇해지면 뒤집어 반대쪽도 구워요.'],
+migas:['식빵을 작게 뜯어 물을 살짝 뿌리고 10분 정도 둬요.','돼지고기는 잘게 썰고 마늘은 편으로 썰어요.','팬에 식용유를 두르고 마늘을 볶아 향을 낸 뒤 돼지고기를 넣고 익혀요.','빵을 넣고 중약불에서 계속 저으며 10분 정도 노릇하게 볶고 소금, 후추로 간해요.','계란 프라이를 하나 부쳐 위에 올려 먹어요.'],
+breadomelette:['계란 2개를 풀고 소금 한 꼬집을 넣어요.','팬에 식용유를 두르고 계란물을 부어 넓게 펴요.','계란이 반쯤 익으면 식빵 두 장을 나란히 올리고 바로 뒤집어요.','빵이 노릇해지면 계란 테두리를 빵 쪽으로 접고 반으로 접어 샌드위치처럼 만들어요.'],
+nalesniki:['밀가루 40g, 계란 1개, 우유 80ml, 물 2큰술, 소금 한 꼬집을 넣고 덩어리 없이 섞어요.','녹인 버터 1작은술을 반죽에 섞어요.','코팅 팬을 중불로 달구고 반죽을 얇게 부어 팬을 돌려 퍼뜨려요.','가장자리가 떨어지고 윗면이 마르면 뒤집어 잠깐 더 익혀요.','설탕을 뿌리거나 잼을 발라 돌돌 말아 먹어요.'],
+kimchistew:['돼지고기와 김치를 한입 크기로 썰어요.','냄비에 돼지고기를 볶다가 김치를 넣고 3분 더 볶아요.','물 400ml를 붓고 10분 끓여요.','두부와 대파를 넣고 5분 더 끓여요. 싱거우면 김치 국물로 간해요.'],
+doenstew:['감자, 애호박, 양파, 두부를 깍둑 썰고 대파는 송송 썰어요.','냄비에 물 400ml를 붓고 된장 1큰술을 풀어 끓여요.','감자를 먼저 넣고 5분 끓인 뒤 애호박과 양파를 넣어요.','두부와 대파를 넣고 3분 더 끓여요.'],
+jeyuk:['고추장 1큰술, 간장 1작은술, 설탕 1작은술을 섞어 양념장을 만들어요.','돼지고기에 양념장을 버무려 10분 둬요.','양파와 당근은 채 썰고 대파는 어슷 썰어요.','팬에 식용유를 두르고 고기를 볶다가 반쯤 익으면 채소를 넣고 다 익을 때까지 볶아요.'],
+ssam:['상추는 씻어서 물기를 털어요. 마늘은 편으로 썰어요.','팬을 달궈 삼겹살을 앞뒤로 노릇하게 구워요. 마늘도 옆에 같이 구워요.','된장 1작은술에 물을 조금 섞어 쌈장처럼 만들어요.','상추에 밥, 고기, 마늘, 된장을 올려 싸 먹어요.'],
+eggroll:['대파와 당근을 아주 잘게 다져요.','계란 3개를 풀고 다진 채소와 소금 한 꼬집을 섞어요.','팬에 식용유를 얇게 두르고 약불에서 계란물을 1/3만 부어요.','반쯤 익으면 한쪽 끝에서 돌돌 말고, 남은 계란물을 부어 이어서 말아요.','한 김 식힌 뒤 썰어서 밥과 함께 먹어요.'],
+tunarice:['참치는 기름을 빼고, 김치와 양파는 잘게 썰어요.','팬에 식용유를 두르고 양파와 김치를 볶아요.','참치와 밥을 넣고 고루 볶아요.','계란 프라이를 올려 먹어요.'],
+spamdon:['스팸은 얇게 썰고 양파는 채 썰어요.','팬에 스팸을 앞뒤로 노릇하게 구워 꺼내요.','같은 팬에 양파를 볶다가 간장 1작은술과 물 2큰술을 넣어요.','계란 2개를 풀어 부은 뒤 반숙으로 익혀 밥 위에 올리고 스팸을 얹어요.'],
+curry:['감자, 당근, 양파, 돼지고기를 깍둑 썰어요.','냄비에 식용유를 두르고 고기와 양파를 볶아요.','감자와 당근을 넣고 물 250ml를 부어 채소가 익을 때까지 10분 끓여요.','불을 줄이고 카레가루 20g을 물에 풀어 넣고 저어가며 걸쭉해질 때까지 끓여요. 밥에 얹어 먹어요.'],
+jjajang:['3분 짜장을 봉지째 끓는 물에 3분 데우거나 그릇에 덜어 전자레인지에 1분 30초 데워요.','팬에 계란 프라이를 해요.','밥 위에 짜장을 붓고 계란 프라이를 올려요.'],
+fishcakeset:['어묵은 한입 크기로, 양파와 당근은 채 썰어요.','팬에 식용유를 두르고 양파와 당근을 볶다가 어묵을 넣어요.','간장 1작은술, 설탕 반 작은술, 물 1큰술을 넣고 졸이듯 볶아요.','계란 프라이를 곁들여 밥과 먹어요.'],
+ramen:['냄비에 물 550ml를 끓여요.','면과 스프를 넣고 3분 끓여요.','계란을 넣고 대파를 올려 1분 더 끓여요.'],
+tteok:['양배추는 한입 크기로, 어묵은 삼각형으로, 대파는 어슷 썰어요. 계란은 삶아 둬요.','떡볶이 키트 설명대로 물과 소스를 넣고 끓여요.','떡이 말랑해지면 어묵과 양배추를 넣고 5분 졸여요.','삶은 계란과 대파를 넣고 한소끔 더 끓여요.'],
+mandu:['냄비에 물 500ml를 끓이고 간장 1작은술로 간해요.','만두를 넣고 떠오를 때까지 5분 끓여요.','계란을 풀어 둘러 넣고 대파를 올려요.'],
+noodle:['애호박은 채 썰고 대파는 송송 썰어요.','냄비에 물 500ml를 끓이고 간장 1큰술로 간해 육수를 만들고, 애호박을 넣어 익혀요.','계란을 풀어 넣고 불을 꺼요.','다른 냄비에 소면을 3분 삶아 찬물에 헹궈 그릇에 담고 육수를 부어요.'],
+udon:['어묵은 한입 크기로, 대파는 송송 썰어요.','냄비에 물과 우동 스프를 넣고 끓여요.','면과 어묵을 넣고 2~3분 끓인 뒤 대파를 올려요.'],
+aglio:['스파게티를 소금 넣은 끓는 물에 8분 삶고 면수 반 컵을 남겨요.','마늘은 편으로, 양송이는 얇게 썰어요.','팬에 식용유를 넉넉히 두르고 약불에서 마늘을 천천히 노릇하게 볶아요.','양송이를 넣어 볶다가 면과 면수 3큰술을 넣고 소금으로 간해 섞어요.'],
+miyeok:['미역을 찬물에 10분 불려 물기를 짜고 먹기 좋게 썰어요.','냄비에 참기름 1작은술을 두르고 미역과 다진 마늘을 볶아요.','물 400ml를 붓고 10분 끓인 뒤 기름 뺀 참치를 넣어요.','간장 1작은술로 간하고 5분 더 끓여요.'],
+mackerel:['고등어는 물기를 닦고 소금을 살짝 뿌려요.','팬에 식용유를 두르고 껍질 쪽부터 중불에서 5분, 뒤집어 4분 구워요.','오이는 썰어 곁들이고 밥과 함께 먹어요.'],
+bibim:['시금치와 콩나물을 끓는 물에 각각 1분, 3분 데쳐 찬물에 헹구고 물기를 짜요.','데친 채소에 참기름 반 작은술과 소금 한 꼬집을 넣고 무쳐요.','당근은 채 썰어 살짝 볶고, 계란 프라이를 해요.','밥 위에 나물, 당근, 계란을 올리고 고추장 1큰술, 참기름 1작은술을 넣어 비벼요.'],
+sproutsoup:['냄비에 물 500ml와 콩나물을 넣고 뚜껑을 덮은 채 5분 끓여요.','다진 마늘과 소금으로 간해요.','밥을 그릇에 담고 국을 부은 뒤, 계란을 깨 넣고 대파를 올려요.'],
+odengtang:['무는 나박 썰고 어묵은 꼬치에 끼우거나 한입 크기로 썰어요.','냄비에 물 500ml와 무를 넣고 10분 끓여요.','어묵을 넣고 간장 1작은술로 간해 5분 더 끓여요.','대파를 올리고 밥과 함께 먹어요.'],
+potatojorim:['감자를 한입 크기로 썰어 찬물에 헹궈요. 계란은 삶아 껍질을 벗겨요.','냄비나 팬에 식용유를 조금 두르고 감자를 2분 볶아요.','물 100ml, 간장 1큰술, 설탕 1작은술을 넣고 감자가 익을 때까지 졸여요.','삶은 계란을 넣고 양념을 끼얹으며 2분 더 졸여요.'],
+cabbagedon:['양배추는 채 썰고 참치는 기름을 빼요.','팬에 식용유를 두르고 양배추를 숨이 죽을 때까지 볶아요.','참치와 간장 1작은술을 넣고 1분 더 볶아요.','밥 위에 올리고 계란 프라이를 얹어요.'],
+f137:['두부를 으깨거나 블렌더가 있으면 물 3큰술과 갈아요.','돼지고기는 썰고, 김치는 물에 살짝 헹궈 양념을 빼고 썰어요.','냄비에 돼지고기와 김치를 볶다가 물 300ml와 된장 1큰술을 풀어요.','두부를 넣고 끓이다가 대파를 넣어 마무리해요.'],
+f181:['감자는 강판에 갈고, 양배추는 채 썰고, 돼지고기, 당근, 두부는 잘게 다져요.','모든 재료에 밀가루 3큰술과 계란을 넣어 반죽해요.','팬에 식용유를 두르고 반죽을 얇게 펴서 앞뒤로 노릇하게 부쳐요.','간장 1작은술에 물을 조금 섞어 찍어 먹어요.'],
+f411:['감자 반은 채 썰어 물에 담가두고, 나머지 반은 강판에 갈아 물기를 짜요.','양파를 곱게 채 썰어요.','채 썬 감자, 간 감자, 양파, 밀가루 3큰술, 카레가루 1큰술을 섞어 반죽해요.','팬에 식용유를 두르고 한입 크기로 부쳐요. 간장과 설탕을 조금 섞은 소스를 곁들여요.'],
+f695:['양파는 잘게 다지고 애호박도 잘게 다져요.','물 50ml에 고추장 1큰술을 풀고 밀가루 50g을 넣어 섞은 뒤 다진 채소를 넣어요.','팬에 기름을 조금 두르고 반죽을 얇게 부쳐 장떡을 만들어요.','밥에 참기름과 소금을 조금 넣어 섞어요.','장떡 위에 밥을 얇게 펴고 돌돌 말아 2~3cm로 썰어요.'],
+f738:['김치는 양념을 털어 잘게 다지고, 당근, 양파, 대파도 잘게 다져요.','계란 2개에 물 100ml를 넣고 잘 풀어요.','계란물에 다진 재료와 밥을 섞고 소금으로 살짝 간해요.','찜기에 10분 찌거나, 전자레인지용 그릇에 랩을 씌워 1분씩 끊어 3~4분 돌려요.'],
+f919:['마늘은 다지고 양송이는 얇게 썰어요.','팬에 식용유를 두르고 마늘과 양송이를 볶아 덜어둬요.','같은 팬에 밥과 물 150ml를 넣고 저어가며 걸쭉해질 때까지 끓여요.','볶은 버섯, 버터, 찢은 치즈를 넣고 녹을 때까지 섞어 소금, 후추로 간해요.'],
+f975:['밀가루 80g에 물 40ml와 소금 한 꼬집을 넣어 반죽하고 10분 둬요. 시금치나 당근을 갈아 넣으면 색이 예뻐져요.','감자와 애호박은 깍둑 썰고 대파는 송송 썰어요.','냄비에 물 400ml를 끓여 감자를 넣고, 반죽을 얇게 떼어 넣어요.','애호박, 시금치, 마늘을 넣고 간장과 소금으로 간해 3분 더 끓여요.'],
+f993:['돼지고기는 채 썰어 소금 한 꼬집을 뿌려 둬요.','시금치는 5cm 길이로, 대파는 어슷 썰어요.','팬에 식용유를 두르고 대파로 향을 낸 뒤 고기를 볶아요.','간장 1작은술을 넣고 시금치를 넣어 숨이 죽을 정도로만 볶아요.'],
+f1006:['감자는 삶거나 쪄서 껍질을 벗기고 으깨요.','당근은 잘게 다져 볶고, 시금치는 데쳐 물기를 짜고 다져요.','밥, 감자, 당근, 시금치에 참기름과 소금을 넣어 섞어요.','계란은 삶아 노른자를 체에 내리거나 잘게 부숴요.','주먹밥을 동그랗게 빚어 계란 노른자에 굴려요.'],
+f784:['두부는 으깨서 물기를 짜고, 팬에 노릇하게 볶아 간장 반 작은술로 간해요.','당근, 감자, 오이, 애호박을 작게 깍둑 썰어요.','팬에 감자와 당근을 먼저 볶고 나머지 채소를 넣어 볶아요.','밥과 두부를 넣어 함께 볶고 소금과 참기름으로 마무리해요.'],
+f3065:['미역은 물에 불려 물기를 짜고, 감자는 한입 크기로 썰어요.','냄비에 참기름을 두르고 미역을 볶다가 물 400ml를 부어요.','국물이 우러나면 감자를 넣고 익을 때까지 끓여요.','간장으로 간하고 다진 마늘을 넣어 한소끔 더 끓여요.'],
+f3000:['김치는 양념을 헹궈 채 썰고, 양배추와 양파도 채 썰어요.','팬에 참기름을 두르고 김치를 볶다가 양배추와 양파를 넣어요.','양배추 숨이 죽으면 간장 반 작은술과 다진 마늘을 넣어요.','대파를 넣고 섞어 밥과 함께 먹어요.'],
+f800:['밀가루 40g, 우유 80ml, 계란 반 개, 설탕 1작은술을 섞어 묽은 반죽을 만들어요.','감자는 작게 깍둑 썰어 삶고, 양파와 양송이는 얇게 썰어 볶아요.','팬에 반죽을 얇게 부쳐요.','뒤집은 뒤 볶은 채소, 감자, 남은 계란을 올리고 치즈를 얹어 반으로 접어요.'],
+f3094:['시금치를 잘게 다지거나 물 조금과 갈아요.','계란 2개, 우유 20ml, 소금 한 꼬집을 섞고 시금치를 넣어요.','찜기에 10분 찌거나 전자레인지에 1분씩 끊어 3분 돌려요.','밥과 함께 먹어요.'],
+kbokkeum:['김치를 잘게 썰고 대파는 송송 썰어요.','팬에 식용유를 두르고 대파를 볶아 향을 낸 뒤 김치를 3분 볶아요.','밥을 넣고 고루 볶은 뒤 참기름을 둘러요.','계란 프라이를 올려요.'],
+eggfried:['대파와 당근을 잘게 다져요.','팬에 식용유를 두르고 대파를 볶아 향을 내요.','계란 2개를 넣고 스크램블하듯 볶다가 당근과 밥을 넣어요.','간장 반 작은술을 팬 가장자리에 둘러 볶고 소금으로 간해요.'],
+spamkimchi:['스팸은 깍둑 썰고 김치는 잘게 썰어요.','팬에 스팸을 노릇하게 볶다가 김치를 넣어 3분 볶아요.','밥을 넣어 고루 볶아요.','계란 프라이를 올려요.'],
+tofujorim:['두부를 1cm 두께로 썰어 물기를 닦아요.','팬에 식용유를 두르고 두부를 앞뒤로 노릇하게 구워요.','간장 1큰술, 설탕 반 작은술, 다진 마늘, 물 3큰술을 섞어 부어요.','양념을 끼얹어가며 졸이고 대파를 올려요.'],
+hobakjeon:['애호박을 0.5cm 두께로 동그랗게 썰고 소금을 살짝 뿌려요.','애호박에 밀가루를 얇게 묻히고 계란물을 입혀요.','팬에 식용유를 두르고 중약불에서 앞뒤로 노릇하게 부쳐요.'],
+kimchijeon:['김치와 양파를 잘게 썰어요.','밀가루 60g에 물 60ml와 김치 국물 1큰술을 넣어 반죽하고 김치, 양파를 섞어요.','팬에 식용유를 넉넉히 두르고 반죽을 얇게 펴요.','중불에서 앞뒤로 바삭하게 부쳐요.'],
+gamjachae:['감자는 얇게 채 썰어 찬물에 5분 담갔다가 물기를 빼요.','당근과 양파도 채 썰어요.','팬에 식용유를 두르고 감자를 중불로 볶다가 당근과 양파를 넣어요.','감자가 투명해지면 소금으로 간해요.'],
+rabokki:['양배추와 어묵을 한입 크기로 썰고 계란은 삶아요.','냄비에 물 400ml와 떡볶이 소스, 고추장 반 큰술, 설탕 1작은술을 풀어 끓여요.','떡, 어묵, 양배추를 넣고 5분 끓여요.','라면 사리를 넣고 2분 더 끓인 뒤 삶은 계란을 올려요.'],
+eomukguk:['무는 나박 썰고 어묵은 한입 크기로 썰어요.','냄비에 물 500ml와 무를 넣고 10분 끓여요.','어묵을 넣고 간장 1작은술로 간해 3분 더 끓여요.','대파를 넣고 밥과 함께 먹어요.'],
+sproutpork:['고추장 1큰술, 간장 1작은술, 설탕 1작은술을 섞어 고기에 버무려요.','양파는 채 썰고 대파는 어슷 썰어요.','팬에 콩나물을 깔고 양파와 고기를 올려 뚜껑을 덮고 중불로 5분 익혀요.','뚜껑을 열고 대파를 넣어 고루 볶아요.'],
+dubukimchi:['두부를 냄비에 끓는 물에 3분 데치거나 전자레인지에 1분 데워 썰어요.','김치, 양파, 돼지고기를 한입 크기로 썰어요.','팬에 식용유를 두르고 고기를 볶다가 김치와 양파, 설탕 반 작은술을 넣고 볶아요.','두부를 접시에 둘러 담고 가운데에 볶은 김치를 올려요.'],
+buttereggrice:['팬에 계란 프라이를 반숙으로 해요. 전자레인지라면 그릇에 계란을 깨고 노른자를 콕 찔러 40초 돌려요.','따뜻한 밥에 버터 10g을 올려 녹여요.','계란을 올리고 간장 1작은술을 둘러 비벼요.'],
+cheesesand:['계란을 풀어 팬에 부쳐 식빵 크기로 접어요.','오이는 얇게 어슷 썰어요.','식빵을 팬에 살짝 구워요.','빵 사이에 계란, 치즈, 오이를 넣어 반으로 잘라요.'],
+garlicbread:['마늘을 곱게 다져요.','녹인 버터 15g에 다진 마늘, 설탕 1작은술을 섞어요.','식빵에 펴 발라요.','오븐이나 에어프라이어 180도에 5분, 또는 팬에 약불로 앞뒤 2분씩 구워요. 우유와 함께 먹어요.'],
+potatosoup:['감자와 양파를 얇게 썰어요.','냄비에 버터를 녹이고 양파를 투명해질 때까지 볶아요.','감자와 물 150ml를 넣고 감자가 부서질 정도로 15분 끓여요.','감자를 국자로 으깨고 우유 150ml를 넣어 데운 뒤 소금으로 간해요.'],
+f914:['돼지고기는 잘게 다지고, 두부와 토마토는 1cm 크기로 깍둑 썰어요. 토마토는 씨를 빼면 덜 질척해요.','팬에 식용유를 두르고 다진 파를 볶아 향을 낸 뒤 고기를 볶아 덜어둬요.','같은 팬에 토마토를 볶다가 고기와 물 3큰술을 넣고 간장 1작은술로 간해요.','두부를 넣고 부서지지 않게 살살 섞어 국물이 자작해질 때까지 졸여요. 밥과 함께 먹어요.'],
+f966:['배추는 잎을 떼어 3cm 길이로 썰고, 돼지고기는 채 썰어요.','팬에 식용유를 두르고 배추를 센불로 살짝 볶아 덜어둬요.','계란을 풀어 팬에 반쯤 익혀 덜어둬요.','돼지고기를 볶다가 대파와 간장 1작은술을 넣고, 배추와 계란을 넣어 섞어요. 소금으로 간해요.'],
+f3067:['배추, 양파, 두부는 한입 크기로, 대파와 청양고추는 어슷 썰어요.','냄비에 참기름 조금과 배추를 넣어 볶다가 물 400ml를 부어요.','된장 1큰술을 풀고 다진 마늘을 넣어 끓여요.','두부, 양파, 대파, 고추를 넣고 5분 더 끓여요.'],
+f674:['느타리버섯은 끓는 물에 살짝 데쳐 결대로 찢어요.','감자와 두부는 가늘게 썰고 대파는 어슷 썰어요.','냄비에 물 400ml와 감자를 넣고 끓이다가 버섯을 넣어요.','두부, 대파, 다진 마늘을 넣고 소금으로 간해요.'],
+f37:['감자와 양파는 얇게 썰고, 느타리버섯은 찢어서 팬에 살짝 구워요.','냄비에 물 400ml를 붓고 된장 1큰술을 풀어요.','감자, 양파, 두부를 넣고 감자가 익을 때까지 끓여요.','구운 버섯과 대파를 넣고 한소끔 더 끓여요.'],
+f840:['두부는 2cm 두께로 썰어 물기를 닦아요.','감자, 애호박, 양송이, 가지, 파프리카, 사과를 작게 깍둑 썰어요.','냄비에 물 200ml와 카레가루를 풀어 끓이다가 감자를 넣고, 거의 익으면 나머지 채소를 넣어 끓여요.','팬에 식용유를 두르고 두부를 앞뒤로 노릇하게 구워요.','두부 위에 카레소스를 얹고 밥과 함께 먹어요.'],
+f3007:['토마토는 끓는 물에 살짝 데쳐 껍질을 벗기고 한입 크기로 썰어요.','두부, 양파, 고추, 대파를 먹기 좋게 썰어요.','냄비에 물 400ml를 끓이고 된장 1큰술을 풀어 양파와 두부를 넣어요.','토마토와 대파, 고추를 넣고 3분 더 끓여요.'],
+f394:['삼겹살은 한입 크기로 잘라 소금과 후추를 뿌려요.','대파 흰 부분은 4cm로, 토마토는 한입 크기로 썰어요.','꼬치에 고기, 대파, 토마토를 번갈아 끼워요. 꼬치가 없으면 그냥 같이 구워도 돼요.','팬이나 에어프라이어(200도 12분)에 고기가 노릇해질 때까지 구워요. 마늘과 고추도 옆에 같이 구워요.'],
+f3182:['시금치를 끓는 물에 살짝 데쳐 찬물에 헹구고 물기를 짜요.','토마토는 한입 크기로 썰어요.','시금치와 토마토에 참기름, 소금, 깨를 넣고 무쳐요.','계란 프라이를 해서 밥 위에 올리고 무침과 같이 먹어요.'],
+ojing:['오징어는 내장을 빼고 링 모양이나 한입 크기로 썰어요.','양파, 양배추, 당근은 채 썰고 대파와 청양고추는 어슷 썰어요.','고추장 1큰술, 간장 1작은술, 설탕 1작은술을 섞어 양념장을 만들어요.','팬에 식용유를 두르고 채소를 볶다가 오징어와 양념장을 넣어 센불로 2~3분만 볶아요. 오래 볶으면 질겨져요.'],
+buchujeon:['부추는 4cm 길이로 썰고 양파는 채, 청양고추는 송송 썰어요.','밀가루 60g에 물 70ml와 소금 한 꼬집을 넣어 반죽해요.','부추, 양파, 고추를 넣고 섞어요.','팬에 식용유를 넉넉히 두르고 얇게 펴서 중불로 앞뒤 바삭하게 부쳐요.'],
+tomatoegg:['토마토는 웨지 모양으로 썰고 대파는 송송 썰어요.','계란 2개를 풀어 소금 한 꼬집을 넣고, 팬에 반쯤 익혀 덜어둬요.','같은 팬에 대파를 볶다가 토마토를 넣고 즙이 나올 때까지 볶아요.','설탕 반 작은술, 소금으로 간하고 계란을 다시 넣어 섞어 밥 위에 올려요.'],
+gaji:['가지는 반 갈라 어슷 썰고, 양파는 채, 대파와 마늘은 썰어요.','팬에 식용유를 두르고 마늘과 대파를 볶아 향을 내요.','가지와 양파를 넣고 중불로 숨이 죽을 때까지 볶아요.','간장 1큰술, 설탕 반 작은술을 넣고 1분 더 볶아요.'],
+beoseot:['새송이는 납작하게 썰고 느타리는 결대로 찢어요. 양파는 채 썰어요.','팬에 식용유를 두르고 양파를 볶다가 버섯을 넣어요.','버섯이 숨이 죽으면 간장 1작은술을 넣어 볶아요.','참기름을 둘러 마무리하고 밥과 함께 먹어요.'],
+enokiegg:['팽이버섯은 밑동을 잘라 가닥을 나누고 대파는 송송 썰어요.','냄비에 물 400ml를 끓이고 간장 1작은술, 소금으로 간해요.','팽이버섯을 넣고 1분 끓인 뒤 계란을 풀어 둘러 넣어요.','대파를 넣고 불을 꺼요.'],
+broccolirice:['브로콜리는 잘게 썰어 끓는 물에 1분 데치거나 전자레인지에 1분 돌려요.','마늘을 다지고 계란은 풀어요.','팬에 식용유를 두르고 마늘을 볶다가 계란을 스크램블해요.','브로콜리와 밥을 넣어 볶고 소금으로 간해요.'],
+tomatopasta:['스파게티를 소금 넣은 끓는 물에 8분 삶아요.','토마토는 잘게 썰고 양파와 마늘은 다져요.','팬에 식용유를 두르고 마늘과 양파를 볶다가 토마토를 넣어 으깨가며 10분 졸여요.','설탕 한 꼬집과 소금으로 간하고 면과 면수 2큰술을 넣어 섞어요.'],
+gochujapchae:['돼지고기, 파프리카, 피망, 양파를 모두 가늘게 채 썰어요.','고기에 간장 반 작은술을 버무려 둬요.','팬에 식용유를 두르고 고기를 먼저 볶아요.','채소를 넣고 센불로 1~2분 볶은 뒤 간장 1작은술로 간해요. 밥에 올려 먹어요.'],
+perillajeyuk:['고추장 1큰술, 간장 1작은술, 설탕 1작은술을 섞어 고기에 버무려요.','양파는 채 썰고 대파는 어슷 썰어요.','팬에 식용유를 두르고 고기를 볶다가 양파와 대파를 넣어 다 익혀요.','깻잎에 밥과 고기를 올려 싸 먹어요.'],
+tomatotoast:['토마토는 얇게 썰어요.','팬에 계란 프라이를 하고, 같은 팬에 식빵을 앞뒤로 구워요.','빵 위에 치즈, 토마토, 계란을 올리고 반으로 접어요.'],
+bananatoast:['식빵을 토스터나 팬에 구워요.','바나나를 얇게 썰어 빵 위에 올려요.','우유와 함께 먹어요.'],
+katsudon:['돈까스를 팬에 식용유를 두르고 앞뒤로 굽거나, 에어프라이어 180도에서 12분 구워 썰어둬요.','양파는 채 썰고 대파는 송송 썰어요.','작은 팬에 물 80ml, 간장 1큰술, 설탕 1작은술을 넣고 양파를 끓여요.','양파가 익으면 돈까스를 올리고 풀어둔 계란 2개를 둘러 뚜껑을 덮고 30초 익혀요.','밥 위에 그대로 미끄러지듯 올리고 대파를 뿌려요.'],
+katsucurry:['감자, 당근, 양파를 깍둑 썰어요.','냄비에 식용유를 두르고 양파를 볶다가 감자와 당근을 넣고 물 250ml를 부어 10분 끓여요.','카레가루 20g을 물에 풀어 넣고 저어가며 걸쭉하게 끓여요.','돈까스는 팬이나 에어프라이어에 구워 썰어요.','밥 위에 돈까스를 올리고 카레를 부어요.'],
+yakiudon:['우동면은 끓는 물에 1분 데쳐 풀어둬요.','돼지고기, 양배추, 양파, 당근은 채 썰고 대파는 송송 썰어요.','팬에 식용유를 두르고 고기를 볶다가 채소를 넣어 볶아요.','면과 간장 1큰술, 설탕 1작은술을 넣고 센불로 1~2분 볶아요.'],
+okonomi:['양배추를 잘게 채 썰고 대파는 송송 썰어요.','밀가루 50g, 물 50ml, 계란 1개를 섞어 반죽하고 양배추와 대파를 넣어요.','팬에 식용유를 두르고 반죽을 두툼하게 펴서 위에 베이컨을 올려요.','중약불에서 5분 굽고 뒤집어 5분 더 구워요.','케첩 1큰술과 간장 1작은술을 섞은 소스를 발라 먹어요.'],
+tamagodon:['양파는 채 썰고 대파는 송송 썰어요.','작은 팬에 물 60ml, 간장 1큰술, 설탕 1작은술을 넣고 양파를 숨이 죽을 때까지 끓여요.','계란 2개를 대충 풀어 둘러 넣고 뚜껑을 덮어 반숙으로 익혀요.','밥 위에 올리고 대파를 뿌려요.'],
+mapo:['두부는 깍둑 썰고, 돼지고기와 마늘은 다지고, 대파와 청양고추는 송송 썰어요.','팬에 식용유를 두르고 대파와 마늘을 볶아 향을 낸 뒤 고기를 볶아요.','고추장 1큰술, 간장 1작은술, 설탕 반 작은술, 물 100ml를 넣고 끓여요.','두부와 고추를 넣고 살살 섞어 2~3분 졸여요. 밥 위에 올려 먹어요.'],
+kimchiramen:['냄비에 물 550ml와 김치를 넣고 끓여요.','물이 끓으면 면과 스프를 넣고 3분 끓여요.','계란을 넣고 대파를 올려 1분 더 끓여요.'],
+applecereal:['사과를 깍둑 썰어요.','그릇에 시리얼과 사과를 담고 우유를 부어요.'],
+bulgogi:['간장 1큰술, 설탕 1작은술, 참기름 반 작은술, 물 2큰술을 섞어 소고기에 버무려 10분 둬요.','양파, 당근은 채 썰고 새송이는 납작하게, 대파는 어슷 썰어요.','팬에 고기와 채소를 함께 넣고 중불로 국물이 졸아들 때까지 볶아요.','밥 위에 올려 먹어요.'],
+beefmiyeok:['미역을 찬물에 10분 불려 물기를 짜고 썰어요.','냄비에 참기름 1작은술을 두르고 소고기를 볶다가 미역과 다진 마늘을 넣어 1분 더 볶아요.','물 450ml를 붓고 15분 끓여요.','간장 1작은술로 간해요.'],
+f2967:['소고기는 한입 크기로 썰고, 무는 나박 썰고, 느타리버섯은 찢어요.','냄비에 참기름을 두르고 소고기를 볶다가 무를 넣어 1~2분 더 볶아요.','물 450ml를 붓고 무가 투명해질 때까지 15분 끓여요.','버섯과 다진 마늘, 대파를 넣고 간장으로 간해 3분 더 끓여요.'],
+dakbokkeum:['닭은 뼈째 한입 크기로 잘라 끓는 물에 2분 데쳐 헹궈요.','감자, 당근은 큼직하게, 양파는 4등분, 대파는 어슷 썰고 마늘은 다져요.','냄비에 닭, 물 400ml, 고추장 1큰술, 간장 1큰술, 설탕 1작은술, 마늘을 넣고 센불로 끓여요.','끓으면 감자와 당근을 넣고 중불에서 15분 끓여요.','양파와 대파를 넣고 국물이 자작해질 때까지 5분 더 졸여요.'],
+jjimdak:['닭은 한입 크기로 잘라 끓는 물에 2분 데쳐 헹궈요.','감자, 당근, 양파는 큼직하게 썰고 청양고추는 송송, 마늘은 다져요.','냄비에 기름을 살짝 두르고 마늘을 볶다가 닭을 넣고 겉면을 익혀요.','물 300ml, 간장 3큰술, 설탕 1큰술을 넣고 감자, 당근을 넣어 중불에서 15분 끓여요.','양파와 청양고추를 넣고 국물이 반으로 줄 때까지 졸여요.'],
+dakgomtang:['닭은 깨끗이 씻어 냄비에 물 1L, 마늘과 함께 넣어요.','센불로 끓이다가 끓으면 중약불로 줄여 40분 삶아요.','닭을 건져 살만 찢고, 국물 위 기름은 걷어 내요.','그릇에 밥과 닭살을 담고 국물을 부은 뒤 소금으로 간하고 대파를 올려요.','남은 국물은 식혀서 냉장 보관하면 다음 끼니에 데워 먹을 수 있어요.'],
+dakjuk:['닭은 물 700ml에 넣고 30분 삶아 살만 찢어요. 국물은 남겨 둬요.','당근은 잘게 다지고 대파는 송송 썰어요.','냄비에 국물 500ml, 밥, 당근을 넣고 저어 가며 중약불에서 10분 끓여요.','닭살을 넣고 소금으로 간한 뒤 대파와 참기름을 넣어요.'],
+oyakodon:['닭고기는 살만 발라 한입 크기로 썰고, 양파는 채 썰어요.','작은 팬에 물 80ml, 간장 1큰술, 설탕 1작은술을 넣고 양파와 닭을 넣어 5분 끓여요.','계란을 대충 풀어 팬에 둘러 붓고 뚜껑을 덮어 30초 익혀요.','반숙일 때 불을 끄고 밥 위에 올린 뒤 대파를 뿌려요.'],
+teriyaki:['닭고기는 살만 발라 칼집을 내고 소금을 살짝 뿌려요.','간장 1큰술, 설탕 1큰술, 물 2큰술을 섞어 소스를 만들어요.','팬에 기름을 두르고 껍질 쪽부터 중불로 5분, 뒤집어 4분 구워요.','양파를 넣고 소스를 부어 윤기 나게 졸여요.','먹기 좋게 썰어 밥 위에 올리고 대파를 뿌려요.'],
+chickencurry:['닭고기는 살만 발라 한입 크기로 썰어요.','감자, 당근, 양파도 한입 크기로 썰어요.','냄비에 기름을 두르고 닭과 양파를 볶다가 감자, 당근을 넣어 2분 더 볶아요.','물 300ml를 붓고 채소가 익을 때까지 15분 끓여요.','불을 줄이고 카레가루를 풀어 저어 가며 5분 더 끓인 뒤 밥에 곁들여요.'],
+chickenstew:['닭고기는 한입 크기로 썰고 소금을 살짝 뿌려요.','토마토와 감자는 깍둑 썰고 양파는 채 썰고 마늘은 다져요.','냄비에 기름을 두르고 닭 겉면을 노릇하게 구워요.','마늘, 양파를 넣어 볶다가 토마토, 감자, 물 200ml를 넣어요.','뚜껑을 덮고 중약불에서 20분 끓인 뒤 소금으로 간해 밥이나 빵과 먹어요.'],
+garlicchicken:['닭고기는 큼직하게 썰어 소금을 뿌리고, 감자는 웨지 모양으로, 브로콜리는 작게 썰어요.','마늘은 편으로 썰어요.','팬에 기름을 두르고 닭을 껍질 쪽부터 중약불로 10분, 뒤집어 8분 구워요. 감자도 옆에서 같이 구워요.','버터와 마늘, 브로콜리를 넣고 2분 더 볶아 향을 입혀요.','에어프라이어나 오븐이면 200도에서 20분 구운 뒤 버터와 마늘을 올려 5분 더 구워요.'],
+kkanpung:['닭고기는 살만 발라 한입 크기로 썰고 소금을 살짝 뿌려요.','피망, 청양고추, 대파는 잘게 썰고 마늘은 다져요.','간장 1큰술, 설탕 1큰술, 물 2큰술을 섞어 소스를 만들어요.','팬에 기름을 넉넉히 두르고 닭을 노릇하게 튀기듯 구워 건져요.','기름을 조금만 남기고 마늘, 고추, 피망, 대파를 볶다가 닭과 소스를 넣고 빠르게 볶아 밥에 올려요.'],
+gyudon:['양파는 채 썰고 대파는 송송 썰어요.','작은 팬에 물 80ml, 간장 1큰술, 설탕 1작은술을 넣고 양파를 끓여요.','양파가 투명해지면 소고기를 넣고 고기가 익을 때까지 2~3분 끓여요.','밥 위에 국물째 올리고 대파를 뿌려요.'],
+jangjorim:['계란을 10분 삶아 껍질을 벗겨요.','소고기는 덩어리째 찬물에 넣고 15분 삶아 건지고, 삶은 물은 200ml 남겨요.','고기를 결대로 찢거나 썰어요.','냄비에 남긴 물, 간장 2큰술, 설탕 1작은술, 마늘을 넣고 고기와 계란을 넣어 15분 졸여요.','남은 건 냉장 보관하면 2~3일 반찬으로 먹을 수 있어요.'],
+suyuk:['냄비에 고기가 잠길 만큼 물을 붓고 된장 1큰술, 양파, 마늘, 대파를 넣어 끓여요.','물이 끓으면 돼지고기를 덩어리째 넣고 중불로 40분 삶아요.','젓가락으로 찔러 핏물이 안 나오면 건져서 5분 식힌 뒤 얇게 썰어요.','김치와 함께 밥과 먹어요.'],
+sunroast:['감자는 한입 크기로 썰고, 소고기에 소금과 후추를 뿌려요.','오븐이나 에어프라이어 200도에서 소고기와 감자를 함께 30~45분 구워요. 감자가 타지 않게 중간에 한 번 확인해요.','당근과 브로콜리는 끓는 물에 부드러워질 때까지 5분 정도 삶아요.','요크셔 푸딩 반죽: 밀가루 35g에 계란 1개를 넣고 매끈하게 섞은 뒤, 우유 50ml를 조금씩 넣어 덩어리 없이 풀고 소금, 후추로 간해요.','머핀틀이나 작은 오븐 그릇에 식용유를 조금씩 두르고 230도로 달군 뒤 반죽을 붓고 20분 구워 부풀게 해요.','고기를 썰어 감자, 채소, 요크셔 푸딩과 함께 담아요.'],
+bistek:['소고기는 얇게 썰어 간장 2큰술, 레몬즙(레몬 1/4개), 후추를 넣고 1시간 이상 재워요.','양파 절반은 링 모양으로 썰어 기름 두른 팬에 부드럽게 볶아 덜어둬요.','고기는 양념을 털어내고 같은 팬에 앞뒤로 1분씩 구워 덜어둬요. 양념은 버리지 말고 남겨둬요.','팬에 다진 마늘과 남은 양파를 볶다가 남긴 양념과 물 1/4컵을 부어 끓여요.','고기를 넣고 뚜껑을 덮어 부드러워질 때까지 약불로 끓여요. 졸면 물을 조금 더해요.','소금, 후추로 간하고 볶아둔 양파를 올려 밥과 함께 먹어요.'],
+bolani:['밀가루 110g에 소금 한 꼬집을 넣고 물 55ml를 조금씩 부어 되직한 반죽을 만들고 5분 치대요. 젖은 행주를 덮어 30분 둬요.','감자는 껍질을 벗겨 소금물에 삶아 물을 버리고 곱게 으깨요. 송송 썬 쪽파, 소금, 후추를 섞어요.','반죽을 1~2개로 나눠 1.5mm 정도로 아주 얇게 밀고, 지름 14cm 정도 둥글게 잘라요.','한쪽에 감자 소를 1~2큰술 펴 올리고, 가장자리에 물을 묻혀 반으로 접어 꼭 붙여요.','팬에 기름을 넉넉히 두르고 앞뒤로 노릇하게 부쳐 바로 먹어요.'],
+karaage:['닭은 살만 발라 한입 크기로 썰어요.','간 생강, 다진 마늘, 간장 1큰술, 맛술 1/2큰술, 설탕 1작은술을 섞어 닭을 버무리고 냉장고에 1시간 재워요.','냄비나 깊은 팬에 기름을 2~3cm 붓고 180도로 달궈요.','닭에 전분을 고루 묻혀 겉이 갈색이 되고 속까지 익을 때까지 튀겨요.','키친타월에 기름을 빼요. 한 김 식힌 뒤 한 번 더 튀기면 더 바삭해요.','레몬 조각을 곁들여 밥과 함께 먹어요.'],
+kumpir:['감자를 씻어 포크로 몇 군데 찔러요.','오븐이나 에어프라이어 200도에서 45~50분 구워요. 전자레인지라면 젖은 키친타월로 감싸 8~10분 돌려요.','양파와 파프리카를 잘게 다져요. 치즈는 잘게 찢어요.','구운 감자를 길게 가르고 속에 버터를 넣어 포크로 으깨요.','치즈를 넣어 녹인 뒤 다진 양파, 파프리카를 올리고 소금, 고춧가루를 조금 뿌려요.'],
+pantomaquet:['식빵을 토스터나 팬에 노릇하고 바삭하게 구워요.','마늘을 반으로 잘라 자른 면을 빵 위에 문질러요.','토마토를 반으로 잘라 자른 면을 빵에 꾹꾹 문질러 즙과 과육을 발라요. 남은 토마토는 썰어 곁들여요.','식용유(올리브유가 있으면 더 좋아요)를 살짝 두르고 소금을 한 꼬집 뿌려 따뜻할 때 먹어요.'],
+shakshouka:['마늘을 얇게 썰고 토마토는 잘게 썰어요.','팬에 후추와 마늘을 넣고 기름 없이 중불에서 향이 날 때까지 볶아요.','식용유 2큰술을 넣고 1분 정도 둬 향을 우려요.','토마토와 소금을 넣고 뚜껑을 덮어 5분 끓인 뒤, 뚜껑을 열고 토마토를 으깨며 졸여요.','불을 줄이고 소스에 홈을 두 개 파서 계란을 하나씩 깨 넣어요.','뚜껑을 덮고 5분 익힌 뒤 불을 끄고 1~2분 뜸 들여요.'],
+tortang:['가지를 팬이나 에어프라이어에서 껍질이 거뭇해질 때까지 통째로 구워요.','한 김 식으면 껍질을 벗겨요.','계란에 소금 한 꼬집을 넣고 풀어요.','가지를 도마에 놓고 포크로 납작하게 눌러 펴요.','납작해진 가지를 계란물에 담갔다 꺼내요.','기름 두른 팬에 중불로 앞뒤 3~4분씩 부쳐 밥과 함께 먹어요.'],
+f673:['닭고기는 기름기를 떼고 냄비에 물 3컵 반과 통마늘을 넣고 삶아 육수를 만들어요.','삶은 마늘은 건져 으깬 뒤 다시 육수에 넣어요.','육수 2컵 반에 밥을 넣고 밥알이 퍼지도록 끓여요.','삶은 닭살을 잘게 찢어 넣어요.','감자, 양파, 당근, 부추를 잘게 다져 넣고 끓인 뒤 소금, 후추로 간해요.'],
+f579:['감자는 채 썰어 물에 담가 전분을 빼고, 양파, 당근, 대파도 채 썰어요.','콩나물은 끓는 물에 데쳐 찬물에 헹구고 물기를 빼요.','부추는 6cm 길이로 썰어요.','팬에 식용유를 두르고 콩나물을 살짝 볶다가 감자와 채소를 넣어 볶아요.','소금으로 간하고 마지막에 부추를 넣어 숨이 죽을 정도로만 볶아 밥과 함께 먹어요.'],
+f732:['오징어 몸통을 갈라 껍질을 벗기고 씻어 물기를 닦아요.','오징어 안쪽에 0.3cm 간격으로 대각선 칼집을 넣고, 반대 방향으로도 칼집을 넣어요.','오이와 파프리카는 0.4cm 폭으로 길게 썰어요.','칼집 없는 쪽에 오이와 파프리카를 올려 김밥처럼 말고 실로 묶어 찜기에 쪄요. 찜기가 없으면 냄비에 물을 조금 붓고 그릇째 넣어 쪄요.','다진 마늘과 다진 양파를 기름 없이 팬에 살짝 볶고, 고추장 1/2작은술, 케첩, 물엿 1/2작은술을 넣어 소스를 만들어요.','익은 오징어말이를 2~3cm로 썰어 소스와 밥을 곁들여요.'],
+f632:['돼지고기는 곱게 다져요.','두부는 물기를 꼭 짜고, 시금치는 데쳐서 다져요.','두부, 고기, 시금치, 다진 마늘, 계란, 소금, 후추를 고루 섞어요.','양배추 잎을 찜기에서 5분 쪄서 부드럽게 해요. 전자레인지라면 랩을 씌워 2분 돌려요.','김발이나 도마에 양배추를 넓게 펴고 소를 올려 돌돌 말아요.','한 번 더 10분 쪄서 썰어 밥과 함께 먹어요.'],
+f3367:['오징어는 채 썰고, 마늘과 대파는 곱게 다져요.','오징어, 대파, 마늘, 계란 노른자, 밀가루, 물 2작은술을 섞어 반죽하고 동그랗게 빚어요.','깊은 팬에 기름을 넉넉히 두르고 180도에서 노릇하게 튀겨요.','토마토는 껍질을 벗겨 잘게 다져요.','냄비에 토마토, 식초 3큰술, 설탕 1큰술, 물 3큰술, 고춧가루 1큰술, 전분 1작은술을 넣고 끓여 칠리소스를 만들어요.','가라아게에 칠리소스와 밥을 곁들여요.'],
+f1073:['계란을 흰자와 노른자로 나눠요.','흰자와 노른자를 각각 풀고 전분을 반씩, 소금을 조금씩 넣어 섞어요.','팬에 식용유를 두르고 노른자를 부어 반쯤 익혀요.','바나나를 올리고 돌돌 말아요.','흰자를 부어 노른자 말이를 한 번 더 감싸듯 말아요.','먹기 좋게 썰어요.'],
+f834:['두부를 네모지게 썰어 키친타월로 물기를 빼고 소금, 후추로 밑간해요.','계란에 카레가루를 넣고 잘 풀어요.','두부에 밀가루를 묻히고 계란물을 입혀요.','기름 두른 팬에 올리고 송송 썬 고추를 얹어 앞뒤로 노릇하게 부쳐요.','간장 1/2작은술, 식초 1작은술, 설탕 한 꼬집, 통깨를 섞은 초간장을 곁들여 밥과 함께 먹어요.'],
+f836:['두부를 깍둑 썰어 소금을 살짝 뿌려 물기를 뺀 뒤 전분을 묻혀요.','기름에 두부를 바삭하게 두 번 튀겨요. 기름을 넉넉히 두른 팬에 굴려 가며 구워도 돼요.','피망과 파프리카를 0.5cm 크기로 썰어요.','간장 1작은술, 물엿 1작은술, 고추장 1/4작은술, 물 2큰술을 섞어 조림장을 만들어요.','팬에 피망과 파프리카를 볶다가 조림장을 넣고 끓여요.','걸쭉해지면 두부를 넣고 살살 섞은 뒤 참기름과 통깨로 마무리해 밥과 함께 먹어요.'],
+f2959:['소고기는 채 썰고, 마늘과 대파는 다져서 섞어요.','계란 노른자, 밀가루, 물 2작은술을 넣고 섞어 작은 공 모양으로 빚어요.','깊은 팬에 기름을 넉넉히 두르고 노릇하게 튀겨요.','토마토는 껍질을 벗겨 다져요.','식초 3큰술, 설탕 1큰술, 물 3큰술을 끓이다가 토마토와 고춧가루 1큰술을 넣어 끓여요.','전분 1작은술을 물에 풀어 넣어 소스 농도를 맞추고, 가라아게와 밥에 곁들여요.'],
+cereal:['그릇에 시리얼 40g을 담고 우유 200ml를 부어요.'],
+toast:['팬에 계란 프라이를 해요.','같은 팬에 식빵을 앞뒤로 노릇하게 구워요.','빵 위에 계란과 치즈를 올리고 반으로 접어요.'],
+eggrice:['팬에 계란 프라이를 해요. 전자레인지라면 계란을 그릇에 깨고 노른자를 찔러 40초 돌려요.','따뜻한 밥에 계란을 올려요.','간장 1작은술, 참기름 반 작은술을 넣고 비벼요.'],
+sweetpot:['고구마를 깨끗이 씻어 물기를 닦아요.','오븐이나 에어프라이어 200도에서 30~40분 구워요. 전자레인지라면 젖은 키친타월로 감싸 5~7분 돌려요.','우유와 함께 먹어요.'],
+hamtoast:['식빵을 토스터나 팬에 살짝 구워요.','오이는 얇게 어슷 썰어요.','빵 사이에 햄, 치즈, 오이를 넣고 반으로 잘라요.']
+};
+// 도구가 없을 때 대신하는 방법
+const SUBTIP={
+ 'toaster>pan':'토스터 대신: 프라이팬을 약불로 달궈 앞뒤로 1~2분씩 구워요.',
+ 'toaster>air':'토스터 대신: 에어프라이어 180도에서 3~4분 구워요.',
+ 'toaster>oven':'토스터 대신: 오븐 200도에서 4~5분 구워요.',
+ 'oven>air':'오븐 대신: 에어프라이어 180도에서 비슷한 시간 동안 구워요.',
+ 'oven>pan':'오븐 대신: 프라이팬에 뚜껑을 덮고 약불로 뒤집어 가며 익혀요.',
+ 'air>oven':'에어프라이어 대신: 오븐 200도에서 조금 더 오래 구워요.',
+ 'air>pan':'에어프라이어 대신: 프라이팬에 뚜껑을 덮고 약불로 뒤집어 가며 익혀요.',
+ 'steamer>pot':'찜기 대신: 냄비에 물을 2cm 붓고 그릇째 넣어 뚜껑을 덮고 중탕해요.',
+ 'steamer>micro':'찜기 대신: 전자레인지용 그릇에 랩을 씌워 1분씩 끊어 돌려요.',
+ 'cooker>pot':'밥솥 대신 냄비밥: 불린 쌀과 물을 1:1.2로 넣고 센불에서 끓으면 약불 12분, 불 끄고 5분 뜸 들여요.',
+ 'micro>pot':'전자레인지 대신: 햇반은 냄비에 물 3큰술과 넣고 뚜껑을 덮어 약불로 4분 데워요.',
+ 'micro>pan':'전자레인지 대신: 프라이팬에 물 2큰술과 넣고 뚜껑을 덮어 약불로 데워요.'
+};
+if(typeof module!=='undefined')module.exports={STEPS,SUBTIP};
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const man=n=>{const m=n/10000;return (Number.isInteger(m)?m:m.toFixed(1))+'만 원'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAYS=['월','화','수','목','금','토','일'];
+const SEA=Object.keys(ING).filter(k=>ING[k].g==='sea');
+const GROUPS=[['sea','양념'],['veg','채소·과일'],['pro','계란·고기·생선·두부'],['carb','밥·면·빵'],['proc','김치·가공식품·유제품']];
+const MEALNAME={b:'아침',l:'점심',d:'저녁'};
+const TN=Object.fromEntries(TOOLS),AN=Object.fromEntries(ALLERGENS);
+const KEY='alttul3',STEPN=6,STEPNAME=['마트와 인원','요일과 끼니','음식 종류','알레르기','조리 도구와 재료','예산'];
+const fresh=()=>({mart:null,budget:10000,people:1,days:[],meals:[],tools:[],alg:[],home:[],step:1,done:false,sel:[],seed:1,week:1,stock:{},toss:[],hist:[],tab:'menu',filt:'all',more:false,genres:[],tags:[],resetAsk:false,bought:null,cooked:[]});
+let st=fresh();
+try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.done)st=Object.assign(fresh(),v,{nextAsk:false,resetAsk:false})}catch(e){}
+const save=()=>{try{const {last,...k}=st;localStorage.setItem(KEY,JSON.stringify(k))}catch(e){}};
+const homeOf=()=>Object.fromEntries(st.home.map(k=>[k,1]));
+const toggle=(a,v)=>a.includes(v)?a.filter(x=>x!==v):[...a,v];
+const sortedDays=()=>st.days.slice().sort((a,b)=>a-b);
+const dayText=()=>{const d=sortedDays().join('');return d==='0123456'?'매일':d==='01234'?'평일':d==='56'?'주말':sortedDays().map(x=>DAYS[x]).join('·')};
+const fmtAmt=(k,v)=>{const u=ING[k].u;if(u==='g'&&v>=1000)return (v/1000).toFixed(1).replace(/\.0$/,'')+'kg';if(u==='ml'&&v>=1000)return (v/1000).toFixed(1).replace(/\.0$/,'')+'L';return (Math.round(v*10)/10)+u};
+const frac=v=>{const w=Math.floor(v+1e-9),f=v-w,F=[[.1,'조금'],[.2,'1/5'],[.25,'1/4'],[.3,'1/3'],[.5,'1/2'],[.6,'2/3'],[.75,'3/4']];if(f<.05)return String(w);const m=F.reduce((a,b)=>Math.abs(b[0]-f)<Math.abs(a[0]-f)?b:a);return m[1]==='조금'&&w===0?'조금':(w?w+' ':'')+m[1]};
+const qty=(k,v)=>{const u=ING[k].u;if(u==='g'||u==='ml')return fmtAmt(k,Math.round(v));const f=frac(v);return f==='조금'?'조금':f+u};
+const chip=(k,l)=>`<button type="button" class="chip" data-k="${k}">${esc(l)}</button>`;
+const slotsOf=()=>{const s=[];for(const d of sortedDays())for(const m of st.meals)s.push(m==='b'?'b':'m');return s};
+const need=()=>{const c={m:0,b:0};for(const x of slotsOf())c[x]++;return c};
+const poolsOf=()=>{const h=homeOf(),ok=r=>available(r,st.mart,h,st.tools,st.alg);return {m:RECIPES.filter(r=>r.slot==='m'&&ok(r)),b:RECIPES.filter(r=>r.slot==='b'&&ok(r))}};
+const srcName=r=>r.src==='식약처'?'식품의약품안전처 조리식품 레시피 DB를 참고했어요.':r.src==='TheMealDB'?'TheMealDB 레시피를 참고했어요.':'알뜰식탁 기본 레시피예요.';
+const pname=n=>n.replace(/\s*\((?:KAMIS|축평원)[^,)]*(?:,\s*([^)]*))?\)/,(m,u)=>u?`(${u})`:'').replace(/\s*\(온라인몰 평균\)/,'');
+const gpill=r=>{const g=cuisineOf(r);return `<span class="pill" data-g="${g}">${g==='양식'&&r.c&&r.c!=='양식'?esc(r.c):g}</span>`};
+
+// ---------- 설정 단계 ----------
+$('mart').innerHTML=STORES.map(m=>`<button data-v="${m.id}">${m.id}<small>${m.type}</small></button>`).join('');
+$('days').innerHTML=DAYS.map((d,i)=>`<button data-v="${i}">${d}</button>`).join('');
+const GENRES=[['한식','한식'],['양식','양식'],['일식','일식'],['중식','중식'],['분식','분식']],TAGS=[['meat','고기 위주'],['veg','채소 위주'],['quick','15분 이내']];
+$('genreList').innerHTML=GENRES.map(([k,n])=>chip(k,n)).join('');
+$('tagList').innerHTML=TAGS.map(([k,n])=>chip(k,n)).join('');
+$('toolList').innerHTML=TOOLS.map(([k,n])=>chip(k,n)).join('');
+$('algList').innerHTML=ALLERGENS.map(([k,n])=>chip(k,n)).join('');
+$('panList').innerHTML=GROUPS.map(([g,l])=>`<div class="pg"><h4>${l}</h4><div class="chips">${Object.keys(ING).filter(k=>ING[k].g===g).map(k=>chip(k,ING[k].n)).join('')}</div></div>`).join('');
+
+function stepMissing(n){const m=[];
+  if(n===1&&!st.mart)m.push('마트');
+  if(n===2){if(!st.days.length)m.push('요일');if(!st.meals.length)m.push('끼니')}
+  if(n===5&&!st.tools.length)m.push('조리 도구');
+  return m}
+function syncSetup(){
+  for(const b of $('mart').children)b.setAttribute('aria-pressed',b.dataset.v===st.mart);
+  for(const b of $('days').children)b.setAttribute('aria-pressed',st.days.includes(+b.dataset.v));
+  for(const b of $('meals').children)b.setAttribute('aria-pressed',st.meals.includes(b.dataset.v));
+  for(const b of $('genreList').children)b.setAttribute('aria-pressed',st.genres.includes(b.dataset.k));
+  for(const b of $('tagList').children)b.setAttribute('aria-pressed',st.tags.includes(b.dataset.k));
+  for(const b of $('toolList').children)b.setAttribute('aria-pressed',st.tools.includes(b.dataset.k));
+  for(const b of $('algList').children)b.setAttribute('aria-pressed',st.alg.includes(b.dataset.k));
+  for(const b of $('panList').querySelectorAll('.chip'))b.setAttribute('aria-pressed',st.home.includes(b.dataset.k));
+  $('budget').value=st.budget;$('budgetOut').textContent=won(st.budget);$('peopleOut').textContent=st.people+'명';
+  if(st.step===6)budgetHint();
+  document.querySelectorAll('.stepbox').forEach(x=>x.hidden=+x.dataset.step!==st.step);
+  [...$('prog').children].forEach((d,i)=>d.className=i+1===st.step?'on':i+1<st.step?'done':'');
+  $('stepno').innerHTML=`<b>${st.step}/${STEPN}</b> · ${STEPNAME[st.step-1]}`;
+  $('prev').style.visibility=st.step>1?'visible':'hidden';
+  const miss=stepMissing(st.step);
+  $('next').textContent=st.step<STEPN?'다음':(st.done?'이 조건으로 다시 추천받기':'메뉴 추천받기');
+  $('next').disabled=miss.length>0;
+  $('warn').textContent=miss.length?`아직 고르지 않은 항목: ${miss.join(', ')}`:'';
+}
+// 고른 조건으로 가장 싸게 짠 메뉴를 실제로 계산해서 예산 범위를 보여 줌
+let estKey='',est=null;
+function estimate(){const key=JSON.stringify([st.mart,st.people,st.days,st.meals,st.tools,st.alg,st.home,st.genres,st.tags,st.stock]);
+  if(key===estKey)return est;let best=null;
+  for(let sd=1;sd<=2;sd++){const r=makePlan({mart:st.mart,budget:10000,people:st.people,meals:st.meals,days:sortedDays(),home:homeOf(),tools:st.tools,alg:st.alg,stock:st.stock,pref:{genres:st.genres,tags:st.tags},seed:sd});
+    const s=shop(r.plan,st.people,homeOf(),st.mart,st.stock);if(!best||s.total<best.total)best=s}
+  const keep=best.items.reduce((a,i)=>{const d=ING[i.key];if(d.sea)return a+i.cost;if(i.left>0.05&&(!d.life||d.life>=14))return a+i.cost*i.left/i.got;return a},0);
+  estKey=key;est={lo:best.total,keep};return est}
+function budgetHint(){const meals=slotsOf().length;
+  if(!meals||!st.mart||!st.tools.length){$('bHint').textContent='앞 단계를 다 고르면 금액을 알려 드려요.';$('bQuick').innerHTML='';return}
+  const {lo,keep}=estimate(),up=v=>Math.ceil(v/5000)*5000,k=Math.round(keep/1000)*1000;
+  const fr=Object.keys(st.stock).filter(x=>!ING[x].sea).length;
+  $('bHint').innerHTML=`${st.people}명이 ${meals}끼 먹으려면 최소 <b>${won(Math.round(lo/100)*100)}</b> 정도 들어요.`
+    +(fr?` 냉장고에 있는 재료 ${fr}가지를 먼저 쓰고 계산한 금액이에요.`:'')
+    +(k>=5000&&!fr?` 이 중 ${k>=10000?man(k):won(k)} 정도는 식용유나 계란처럼 남아서 다음 주에도 쓰는 재료라 2주차부터는 덜 들어요.`:'')
+    +(st.budget<lo?`<br><span class="over">예산이 이보다 적으면 끼니를 모두 채우기 어려워요.</span>`:'');
+  $('bQuick').innerHTML=[['아껴서',1],['보통',1.3],['넉넉하게',1.7]].map(([l,x])=>{const v=Math.min(500000,up(lo*x));return `<button data-b="${v}">${l} <b>${man(v)}</b></button>`}).join('')}
+function showSetup(on){$('setup').hidden=!on;$('bar').hidden=on;$('result').hidden=on;$('lead').hidden=!on;$('dock').hidden=on;document.body.classList.toggle('docked',!on)}
+const setupChange=()=>{syncSetup();save()};
+
+$('mart').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.mart=b.dataset.v;setupChange()};
+$('days').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.days=toggle(st.days,+b.dataset.v);setupChange()};
+$('dayQuick').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.days={wk:[0,1,2,3,4],we:[5,6],all:[0,1,2,3,4,5,6],none:[]}[b.dataset.q];setupChange()};
+$('meals').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;st.meals=['b','l','d'].filter(x=>x===v?!st.meals.includes(x):st.meals.includes(x));setupChange()};
+$('genreList').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.genres=toggle(st.genres,b.dataset.k);setupChange()};
+$('tagList').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.tags=toggle(st.tags,b.dataset.k);setupChange()};
+$('bMinus').onclick=()=>{st.budget=Math.max(10000,st.budget-5000);setupChange()};
+$('bPlus').onclick=()=>{st.budget=Math.min(500000,st.budget+5000);setupChange()};
+$('bQuick').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.budget=Math.min(500000,Math.max(10000,+b.dataset.b));setupChange()};
+$('toolList').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.tools=toggle(st.tools,b.dataset.k);setupChange()};
+$('toolBasic').onclick=()=>{st.tools=['pan','pot','micro'];setupChange()};
+$('algList').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.alg=toggle(st.alg,b.dataset.k);setupChange()};
+$('algNone').onclick=()=>{st.alg=[];st.step++;setupChange();window.scrollTo({top:0,behavior:'smooth'})};
+$('panList').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.home=toggle(st.home,b.dataset.k);setupChange()};
+$('panBasic').onclick=()=>{st.home=[...SEA];setupChange()};
+$('panNone').onclick=()=>{st.home=[];setupChange()};
+$('budget').oninput=()=>{st.budget=+$('budget').value;$('budgetOut').textContent=won(st.budget)};
+$('budget').onchange=()=>{st.budget=+$('budget').value;setupChange()};
+$('pMinus').onclick=()=>{if(st.people>1){st.people--;setupChange()}};
+$('pPlus').onclick=()=>{if(st.people<6){st.people++;setupChange()}};
+$('prev').onclick=()=>{if(st.step>1){st.step--;setupChange();window.scrollTo({top:0,behavior:'smooth'})}};
+$('next').onclick=()=>{if(stepMissing(st.step).length)return;if(st.step<STEPN){st.step++;setupChange();window.scrollTo({top:0,behavior:'smooth'});return}
+  st.done=true;st.nextAsk=false;st.resetAsk=false;st.tab='menu';recommend();showSetup(false);render();save();window.scrollTo({top:0})};
+
+// ---------- 추천과 결과 ----------
+function recommend(){
+  const o={mart:st.mart,budget:st.budget,people:st.people,meals:st.meals,days:sortedDays(),home:homeOf(),tools:st.tools,alg:st.alg,stock:st.stock,pref:{genres:st.genres,tags:st.tags}};
+  const cost=r=>shop(r.plan,st.people,o.home,st.mart,st.stock).total;
+  // 예산을 넘으면 다른 시작점으로 몇 번 더 짜 보고, 예산 안에 드는 걸 고름. 그래도 안 되면 가장 싼 것
+  let r=makePlan({...o,seed:st.seed*7919+st.budget}),c=cost(r);
+  for(let i=1;i<=4&&c>st.budget;i++){const r2=makePlan({...o,seed:st.seed*7919+st.budget+i*104729}),c2=cost(r2);if(c2<c){r=r2;c=c2}}
+  if(c>st.budget){for(let sd=1;sd<=2;sd++){const r2=makePlan({...o,budget:10000,seed:sd}),c2=cost(r2);if(c2<c){r=r2;c=c2}}}
+  st.sel=planToSel(r.plan);st.mixed=r.mixed;st.filt=st.genres.length?'pref':'all';st.more=false;save();
+}
+const LOCKED='장을 본 뒤에는 이번 주 메뉴가 고정돼요. 바꾸려면 장보기 탭에서 "장보기 취소"를 눌러 주세요.';
+$('edit').onclick=()=>{if(st.bought)return toast(LOCKED);st.step=1;showSetup(true);syncSetup();window.scrollTo({top:0})};
+$('reroll').onclick=()=>{if(st.bought)return toast(LOCKED);st.seed++;recommend();render()};
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;goTab(b.dataset.t)};
+
+function render(){
+  const home=homeOf(),days=sortedDays(),slots=slotsOf(),nd=need(),pools=poolsOf(),B=!!st.bought;
+  const plan=expand(st.sel);const s=B?st.bought.s:shop(plan,st.people,home,st.mart,st.stock);st.last=s;
+  $('menuSub').textContent=B?'장 본 재료로 만드는 이번 주 메뉴예요. 요리한 뒤 "조리 완료"를 누르면 쓴 재료가 냉장고에서 빠져요. 요리 이름을 누르면 조리법이 나와요.':'예산과 취향에 맞춰 골라 봤어요. 마음에 안 들면 빼거나 아래에서 다른 요리를 담아도 돼요. 요리 이름을 누르면 조리법이 나와요.';
+  $('addSec').hidden=B;$('reroll').hidden=B;
+  const left=st.budget-s.total,over=left<0,have=slotCount(st.sel);
+  $('tot').textContent=won(s.total);$('meter').className='meter'+(over?' over':'');
+  $('meterBar').style.width=Math.min(100,s.total/st.budget*100)+'%';
+  $('msg').className='msg'+(over?' over':'');
+  $('msg').innerHTML=`${esc(st.mart)} · ${st.people}명 · ${dayText()}${st.week>1?` · ${st.week}주차`:''} · 예산 ${man(st.budget)} 중 `+(over?`<b>${won(-left)} 넘었어요</b>`:`<b>${won(left)} 남아요</b>`);
+  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.t===st.tab);
+  ['menu','shop','fridge','log'].forEach(t=>$('p-'+t).hidden=t!==st.tab);
+
+  // 끼니 채움 현황
+  const cv=[];
+  for(const [t,label] of [['m','점심·저녁'],['b','아침']]){if(!nd[t])continue;const d=have[t]-nd[t];
+    cv.push(`<span class="tag${d?' bad':''}">${d<0?`${label} ${-d}끼가 비어 있어요`:d>0?`${label} ${d}끼 더 담겼어요`:`${label} ${nd[t]}끼 모두 채웠어요`}</span>`)}
+  if(over&&!B)cv.push(`<span class="tag bad">이 조건으로는 예산 안에 맞추지 못했어요. 예산을 늘리거나 끼니를 줄여 보세요.</span>`);
+  if(st.genres.length)cv.push(`<span class="tag n">${st.mixed&&(st.mixed.m||st.mixed.b)?`${st.genres.join('·')} 메뉴가 부족해서 다른 종류도 조금 섞었어요`:`선호 음식: ${st.genres.join('·')}`}</span>`);
+  if(st.alg.length)cv.push(`<span class="tag n">${st.alg.map(k=>AN[k]).join('·')} 뺐어요</span>`);
+  const gap=['m','b'].some(t=>nd[t]&&have[t]<nd[t]);
+  $('cover').innerHTML=cv.join('')+(gap&&!B?`<button class="btn" id="fill">빈 끼니 자동 채우기</button>`:'')+(pools.m.length<6&&nd.m?`<span class="sub" style="margin:0">지금 조건으로 만들 수 있는 점심·저녁 메뉴는 ${pools.m.length}개예요.</span>`:'');
+  if($('fill'))$('fill').onclick=()=>{st.sel=fillUp(st.sel,nd,pools,st.people,home,st.mart,st.stock,st.genres);save();render()};
+
+  // 담긴 메뉴 카드
+  const tsub=r=>{const tp=toolPlan(r,home,st.tools);return tp.subs.length?`<div class="tsub">${tp.subs.map(([a,b])=>`${TN[a]} 대신 ${TN[b]}`).join(', ')}</div>`:''};
+  $('cards').innerHTML=st.sel.length?st.sel.map(x=>{const r=RBY[x.id];return `<div class="card${st.cooked.includes(x.id)?' cooked':''}">
+    <div class="row">${gpill(r)}${r.slot==='b'?'<span class="pill">아침</span>':''}<span class="pill t">${r.min}분</span></div>
+    <button class="nm" data-rec="${r.id}">${esc(r.n)}</button>${x.n>1?`<div class="bat">한 번 조리해서 ${x.n}끼 먹어요</div>`:''}${tsub(r)}
+    <div class="ft"><button class="link" data-rec="${r.id}">조리법</button>${B?cookBtn(r.id):`<div class="qty"><button data-dec="${r.id}" aria-label="${esc(r.n)} 한 끼 줄이기">−</button><span>${x.n}끼분</span><button data-inc="${r.id}" aria-label="${esc(r.n)} 한 끼 늘리기">+</button></div>`}</div></div>`}).join(''):`<p class="fempty">담긴 메뉴가 없어요. 아래에서 추가하거나 "빈 끼니 자동 채우기"를 눌러 보세요.</p>`;
+
+  // 요일 배치
+  const placed=place(st.sel,slots,home),per=st.meals.length;let h='';
+  days.forEach((d,di)=>{h+=`<div class="day${d>4?' we':''}" style="--n:${per}"><div class="dname">${DAYS[d]}</div>`;
+    for(let k=0;k<per;k++){const r=placed[di*per+k],nm=MEALNAME[st.meals[k]];
+      h+=r?`<button class="slot${st.cooked.includes(r.id)?' cooked':''}" data-rec="${r.id}"><i>${nm}</i>${esc(r.n)}${st.cooked.includes(r.id)?' ✓':''}</button>`:`<div class="slot empty"><i>${nm}</i>빈 끼니</div>`}
+    h+='</div>'});
+  $('week').style.setProperty('--d',days.length);$('week').innerHTML=h;
+
+  // 더 담을 수 있는 요리
+  const F=[['all','전체'],['m','점심·저녁'],['b','아침'],['한식','한식'],['양식','양식'],['일식','일식'],['중식','중식'],['분식','분식']];
+  if(!nd.b)F.splice(1,2);
+  if(st.genres.length)F.unshift(['pref',`선호 음식 (${st.genres.join('·')})`]);else if(st.filt==='pref')st.filt='all';
+  $('filt').innerHTML=F.map(([k,l])=>`<button data-f="${k}" aria-pressed="${st.filt===k}">${l}</button>`).join('');
+  const cand=[...pools.m,...(nd.b?pools.b:[])].filter(r=>{const f=st.filt;return f==='all'||f===r.slot||f===cuisineOf(r)||(f==='pref'&&(r.slot==='b'||st.genres.includes(cuisineOf(r))))});
+  const rows=cand.map(r=>({r,c:extraCost(st.sel,r.id,st.people,home,st.mart,st.stock),in:st.sel.find(x=>x.id===r.id)})).sort((a,b)=>a.c-b.c);
+  const shown=st.more?rows:rows.slice(0,12);
+  $('opts').innerHTML=rows.length?`<div class="opts">${shown.map(({r,c,in:i})=>`<div class="opt"><button class="nm" data-rec="${r.id}">${esc(r.n)}</button><span class="ex${c<=0?' free':''}${s.total+c>st.budget?' over':''}">+${won(Math.max(0,c))}${s.total+c>st.budget?'<small>예산 초과</small>':''}</span><button class="add" data-inc="${r.id}">담기</button><span class="mt">${gpill(r)}${r.slot==='b'?'<span class="pill">아침</span>':''}<span>${r.min}분</span>${i?`<span>· ${i.n}끼 담김</span>`:''}</span></div>`).join('')}</div>`+(rows.length>12?`<button class="btn" id="moreBtn" style="margin-top:12px">${st.more?'접기':`${rows.length-12}개 더 보기`}</button>`:''):`<p class="fempty">이 조건에 맞는 요리가 없어요.</p>`;
+  if($('moreBtn'))$('moreBtn').onclick=()=>{st.more=!st.more;save();render()};
+
+  renderShop(s,over,left,home);renderFridge();renderLog(s);renderDock(s,nd,have);
+  save();
+}
+
+function renderShop(s,over,left,home){
+  const order=Object.keys(ING);
+  const items=s.items.slice().sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key));
+  const fresh=items.filter(i=>!ING[i.key].sea),sea=items.filter(i=>ING[i.key].sea);
+  const line=i=>{const d=ING[i.key];
+    const prod=i.lines.map(l=>esc(pname(l.name))+(l.pm&&l.pm.o?'<span class="badge o">1+1</span>':'')+(l.pm&&l.pm.s?'<span class="badge">행사</span>':'')+(l.packs>1?` × ${l.packs}`:'')).join(' + ');
+    const reg=i.lines.reduce((a,l)=>a+(l.pm&&l.pm.r?l.pm.r*l.packs:l.cost),0);
+    const det=d.sea?'한 번 사 두면 계속 써요':`필요 ${fmtAmt(i.key,i.need)} · 사는 양 ${fmtAmt(i.key,i.got)}`+(i.left>0.05?` · <span class="left">${fmtAmt(i.key,i.left)} 남아요</span>`:'')+(d.life&&d.life<=5?` · <span class="fr">냉장 ${d.life}일 정도</span>`:'');
+    return `<div class="ri"><span class="p">${prod}${d.est?'<span class="badge e">평균가</span>':''}</span><span class="c">${reg>i.cost?`<s>${won(reg)}</s>`:''}${won(i.cost)}</span><span class="d">${esc(d.n)} · ${det}</span></div>`};
+  const fs=Object.keys(s.fromStock||{}).filter(k=>!ING[k].sea);
+  const promoN=items.filter(i=>i.lines.some(l=>l.pm&&(l.pm.s||l.pm.o))).length,estN=items.filter(i=>ING[i.key].est).map(i=>ING[i.key].n);
+  const B=!!st.bought;$('cmpBox').hidden=B;
+  $('buyBox').innerHTML=B?`<p class="sub" style="margin-top:22px">잘못 눌렀거나 메뉴를 바꾸고 싶으면 취소할 수 있어요. 냉장고에 넣은 재료도 함께 빠져요.</p><button class="btn" id="buyUndo">장보기 취소</button>`:'';
+  if($('buyUndo'))$('buyUndo').onclick=buyUndo;
+  $('receipt').innerHTML=(B?'<span class="stamp">장보기 완료 · 냉장고에 넣었어요</span>':'')+`<h3>${esc(st.mart)} 장보기 목록</h3><div class="meta">${st.people}명 · ${dayText()} · ${items.length}개 품목</div><hr>`
+    +(fs.length?`<div class="grp">냉장고 재료로 쓰는 것</div><p class="rnote" style="margin:0 0 6px">${fs.map(k=>esc(ING[k].n)+' '+fmtAmt(k,s.fromStock[k])).join(', ')}</p><hr>`:'')
+    +(fresh.length?`<div class="grp">살 것</div>`+fresh.map(line).join(''):'<p class="rnote">새로 살 재료가 없어요.</p>')
+    +(sea.length?`<hr><div class="grp">기본 양념</div>`+sea.map(line).join(''):'')
+    +`<hr><div class="rt"><span>합계</span><span>${won(s.total)}</span></div>`
+    +`<div class="rt" style="font-size:18px;color:${over?'var(--red)':'var(--mute)'}"><span>예산 대비</span><span>${over?'+':'−'}${won(Math.abs(left))}</span></div>`
+    +(s.missing.length?`<p class="rnote">이 마트 가격 정보가 없는 재료: ${s.missing.map(k=>esc(ING[k].n)).join(', ')}</p>`:'')
+    +(estN.length?`<p class="rnote">${estN.join(', ')}은(는) 마트 조사 가격이 없어 온라인몰 평균값으로 넣었어요. 정확하지 않으니 매장에서 한 번 더 확인해 주세요.</p>`:'')
+    +(promoN?`<p class="rnote">행사·1+1은 11월 조사 때 이 마트 점포 절반 이상에서 진행하던 거예요. 지금은 끝났을 수 있어요.</p>`:'')
+    ;
+  st.copyText=`[${st.mart} 장보기] ${st.people}명 · ${dayText()}\n`+items.map(i=>'- '+i.lines.map(l=>pname(l.name)+(l.packs>1?' x'+l.packs:'')).join(' + ')+'  '+won(i.cost)).join('\n')+`\n합계 ${won(s.total)}`;st.itemN=items.length;
+  if(B)return;
+  const plan=expand(st.sel);
+  const rows=MARTS.map(m=>{const x=shop(plan,st.people,home,m,st.stock);return {m,t:x.total,miss:x.missing}});
+  const mx=Math.max(1,...rows.map(r=>r.t));
+  $('cmp').innerHTML=rows.map(r=>`<div class="cr${r.m===st.mart?' me':''}"><span>${esc(r.m)}</span><span class="barx"><i style="width:${r.t/mx*100}%"></i></span><span class="v">${won(r.t)}</span>${r.miss.length?`<span class="x">${r.miss.map(k=>esc(ING[k].n)).join(', ')} 가격 정보가 없어서 빼고 계산했어요</span>`:''}</div>`).join('');
+}
+
+function renderFridge(){
+  const B=!!st.bought;
+  $('fridgeSub').textContent=B?'이번 주에 산 재료와 원래 있던 재료예요. "조리 완료"를 누르면 쓴 만큼 빠져요. 실제랑 양이 다르면 여기서 고쳐 주세요.':'지금 집에 있는 재료예요. 실제랑 양이 다르면 여기서 고쳐 주세요. 여기 있는 재료는 장보기에서 먼저 빼고 계산해요.';
+  const ks=Object.keys(st.stock).filter(k=>!ING[k].sea),sk=Object.keys(st.stock).filter(k=>ING[k].sea);
+  $('fridgeList').innerHTML=(ks.length?`<div class="flist">${ks.map(k=>{const u=ING[k].u;const v=Math.round(st.stock[k]*10)/10;
+    return `<div class="frow"><span class="n">${esc(ING[k].n)}${ING[k].life&&ING[k].life<=5?'<span class="soon">빨리 써야 해요</span>':''}</span><span><input type="number" inputmode="decimal" min="0" step="${u==='g'||u==='ml'?10:1}" value="${v}" data-stock="${k}" aria-label="${esc(ING[k].n)} 남은 양"><span class="u">${u}</span></span><button class="link" data-del="${k}">삭제</button></div>`}).join('')}</div>`:`<p class="fempty">${B?'냉장고가 비었어요.':'냉장고가 비어 있어요. 장을 본 뒤 "장보기 완료"를 누르면 산 재료가 여기 들어와요.'}</p>`)
+    +(sk.length?`<p class="sub" style="margin-top:12px">집에 있는 양념: ${sk.map(k=>esc(ING[k].n)).join(', ')}</p>`:'')
+    +(st.toss.length?`<p class="sub">${st.toss.map(k=>esc(ING[k].n)).join(', ')}은(는) 오래 보관하기 어려워 뺐어요. 냉동해 두었다면 조건 변경에서 "집에 있는 재료"로 선택해 주세요.</p>`:'');
+  $('nextBox').innerHTML=B?`<p class="sub" style="margin-top:20px">이번 주 메뉴를 다 먹었으면 아래 "이번 주 마무리"를 눌러 주세요. 남은 재료는 그대로 두고, 그 재료를 먼저 쓰는 다음 주 메뉴를 추천해 드려요.</p>`:'';
+}
+
+function renderLog(s){
+  const H=st.hist.map(x=>({...x}));const now={w:st.week,total:s.total,budget:st.budget,meals:slotsOf().length*st.people,now:true};
+  const all=[...H,now];const mx=Math.max(1,...all.map(x=>Math.max(x.total,x.budget||0)));
+  $('cols').innerHTML=all.map(x=>{const h=x.total/mx*100,bh=x.budget?x.budget/mx*100:null,ov=x.budget&&x.total>x.budget;
+    return `<div class="col"><span class="v">${man(Math.round(x.total/1000)*1000)}</span><div class="b${x.now?' now':ov?' over':''}" style="height:${h}%">${bh!=null?`<span class="bg" style="bottom:${bh/Math.max(h,0.01)*100}%"></span>`:''}</div><span class="w">${x.now?'이번 주':x.w+'주차'}</span></div>`}).join('');
+  const sum=H.reduce((a,b)=>a+b.total,0),n=H.length,saved=H.filter(x=>x.budget).reduce((a,b)=>a+(b.budget-b.total),0),meals=H.reduce((a,b)=>a+(b.meals||0),0);
+  $('kpis').innerHTML=n?[['지금까지 쓴 돈',won(sum),''],['한 주 평균',won(sum/n),''],[saved>=0?'예산보다 아낀 돈':'예산보다 더 쓴 돈',won(Math.abs(saved)),saved>=0?'g':'r'],['한 끼 평균',meals?won(sum/meals):'–','']].map(([a,b,c])=>`<div class="kpi"><span>${a}</span><b class="${c}">${b}</b></div>`).join('')
+    :`<div class="kpi"><span>이번 주 예정</span><b>${won(s.total)}</b></div><div class="kpi"><span>한 끼 예정</span><b>${won(s.total/Math.max(1,slotsOf().length*st.people))}</b></div>`;
+  $('histList').innerHTML=n?H.slice().reverse().map(x=>`<div class="hrow"><span>${x.w}주차</span><span>${esc(x.mart)} · ${esc(x.date)}<small>메뉴 ${x.dishes}가지${x.budget?` · 예산 ${man(x.budget)}`:''}</small></span><b>${won(x.total)}</b></div>`).join(''):'<div class="hrow"><span></span><span>지난 기록이 없어요. 이번 주 메뉴를 다 먹은 뒤 "이번 주 마무리"를 누르면 금액이 기록돼요.</span><span></span></div>';
+  $('weekReset').innerHTML=st.resetAsk?`<p class="sub" style="margin:16px 0 8px">1주차로 돌아가요. 식비 기록과 냉장고 재료가 모두 지워지고, 이번 주 메뉴도 새로 추천해요. 선택한 조건(마트, 예산, 취향 등)은 그대로예요.</p><div class="fact" style="margin:0"><button class="btn main" id="wrYes">초기화</button><button class="btn" id="wrNo">취소</button></div>`:`<button class="btn" id="wrAsk" style="margin-top:16px">처음부터 다시 시작 (지금 ${st.week}주차)</button>`;
+  if($('wrAsk'))$('wrAsk').onclick=()=>{st.resetAsk=true;render()};
+  if($('wrNo'))$('wrNo').onclick=()=>{st.resetAsk=false;render()};
+  if($('wrYes'))$('wrYes').onclick=()=>{st.week=1;st.hist=[];st.stock={};st.toss=[];st.bought=null;st.cooked=[];st.resetAsk=false;st.nextAsk=false;st.seed++;recommend();goTab('menu');toast('1주차부터 다시 시작했어요.')};
+}
+
+// 화면 아래 고정 버튼: 탭마다 지금 할 일
+let toastT=0;
+function toast(msg){$('dockInfo').innerHTML=`<b>${esc(msg)}</b>`;$('dockInfo').className='info ok';clearTimeout(toastT);toastT=setTimeout(()=>{if(st.done&&$('setup').hidden)render()},2600)}
+function goTab(t){st.tab=t;st.nextAsk=false;st.resetAsk=false;save();render();window.scrollTo({top:0,behavior:'smooth'})}
+function nextWeek(){if(!st.bought)return;const now=new Date();const date=`${now.getMonth()+1}월 ${now.getDate()}일`;
+  st.hist.push({w:st.week,mart:st.mart,total:st.bought.s.total,budget:st.budget,meals:slotsOf().length*st.people,dishes:st.sel.length,date});
+  st.bought=null;st.cooked=[];st.toss=[];st.week++;st.seed++;st.nextAsk=false;recommend();goTab('menu');toast(`${st.week}주차 메뉴를 추천했어요. 냉장고 재료를 먼저 썼어요.`)}
+const clone=o=>JSON.parse(JSON.stringify(o));
+function buyDone(){if(st.bought||!st.sel.length)return;const s=st.last,pre=clone(st.stock);
+  for(const i of s.items){if(ING[i.key].sea)st.stock[i.key]=1;else st.stock[i.key]=(st.stock[i.key]||0)+i.got}
+  st.bought={s:clone(s),pre};st.cooked=[];st.toss=[];goTab('fridge');toast('산 재료를 냉장고에 넣었어요. 실제로 산 양과 다르면 고쳐 주세요.')}
+function buyUndo(){if(!st.bought)return;st.stock=st.bought.pre;st.bought=null;st.cooked=[];save();render();toast('장보기를 취소했어요. 메뉴를 다시 바꿀 수 있어요.')}
+function cookAmt(id){const r=RBY[id],x=st.sel.find(s=>s.id===id),home=homeOf(),o={};if(!x)return o;
+  for(const k in r.i){if(home[k]||ING[k].sea)continue;o[k]=r.i[k]*x.n*st.people}return o}
+function cookToggle(id){if(!st.bought)return;const a=cookAmt(id),on=st.cooked.includes(id);
+  for(const k in a){if(on)st.stock[k]=(st.stock[k]||0)+a[k];else{const v=(st.stock[k]||0)-a[k];if(v>0.05)st.stock[k]=v;else delete st.stock[k]}}
+  st.cooked=on?st.cooked.filter(x=>x!==id):[...st.cooked,id];save();render();if(!$('sheet').hidden)openRecipe(id);
+  if(!on)toast(st.cooked.length===st.sel.length?'이번 주 메뉴를 모두 조리했어요!':'사용한 재료를 냉장고에서 뺐어요.')}
+function cookBtn(id){const on=st.cooked.includes(id);return `<button class="ck${on?' on':''}" data-cook="${id}" aria-pressed="${on}">${on?'✓ 조리 완료':'조리 완료'}</button>`}
+function renderDock(s,nd,have){
+  let info='',bt='';
+  const fillTxt=['m','b'].filter(t=>nd[t]).map(t=>{const d=have[t]-nd[t];return d<0?`${-d}끼 비어 있어요`:''}).filter(Boolean).join(' · ');
+  const B=!!st.bought,cn=st.cooked.length,all=st.sel.length,allDone=B&&all&&cn>=all;
+  const endBt=main=>`<button class="btn${main?' main':''}" data-dock="ask">이번 주 마무리</button>`;
+  if(st.nextAsk){info=`<b>이번 주를 마무리할까요?</b><br>이번 주 금액 ${won(s.total)}이 기록되고, 냉장고 재료는 그대로 다음 주에 써요.`;
+    bt=`<button class="btn" data-dock="cancel">취소</button><button class="btn main" data-dock="next">마무리</button>`}
+  else if(st.tab==='menu'&&B){info=`<b>${all}가지 중 ${cn}가지 조리 완료</b><br>${allDone?'이번 주 메뉴를 모두 조리했어요.':'조리한 뒤 "조리 완료"를 눌러 주세요.'}`;
+    bt=allDone?endBt(true):`<button class="btn main" data-dock="fridge">냉장고 보기</button>`}
+  else if(st.tab==='menu'){info=`<b>메뉴 ${st.sel.length}가지 담았어요</b><br>${fillTxt||'끼니를 모두 채웠어요'} · 합계 ${won(s.total)}`;
+    bt=`<button class="btn main" data-dock="shop"${all?'':' disabled'}>장보기 목록 보기 →</button>`}
+  else if(st.tab==='shop'&&B){info=`<b>장보기 완료 · ${won(s.total)}</b><br>산 재료는 냉장고에 들어갔어요.`;
+    bt=`<button class="btn main" data-dock="fridge">냉장고 보기 →</button>`}
+  else if(st.tab==='shop'){info=`<b>${st.itemN||0}개 품목 · ${won(s.total)}</b><br>장을 본 뒤 "장보기 완료"를 누르면 산 재료가 냉장고에 들어가요.`;
+    bt=`<button class="btn" data-dock="copy"${st.itemN?'':' disabled'}>목록 복사</button><button class="btn main" data-dock="buy"${all?'':' disabled'}>장보기 완료</button>`}
+  else if(st.tab==='fridge'){const n=Object.keys(st.stock).filter(k=>!ING[k].sea).length;
+    if(B){info=`<b>냉장고 재료 ${n}가지 · ${all}가지 중 ${cn}가지 조리 완료</b><br>${allDone?'이번 주 메뉴를 모두 조리했어요. 이번 주를 마무리해 주세요.':'다 먹은 뒤 이번 주를 마무리해 주세요.'}`;bt=endBt(allDone)}
+    else{info=`<b>${n?`냉장고 재료 ${n}가지`:'냉장고가 비어 있어요'}</b><br>이번 주 장보기 전이에요.`;
+    bt=(n?`<button class="btn" data-dock="empty">냉장고 비우기</button>`:'')+`<button class="btn main" data-dock="shop">장보기 목록 보기</button>`}}
+  else{const sum=st.hist.reduce((a,b)=>a+b.total,0);info=st.hist.length?`<b>${st.hist.length}주 기록 · ${won(sum)}</b><br>지금은 ${st.week}주차예요.`:`<b>기록이 없어요</b><br>한 주를 마무리하면 여기에 쌓여요.`;
+    bt=`<button class="btn main" data-dock="menu">이번 주 메뉴 보기</button>`}
+  $('dockInfo').className='info';$('dockInfo').innerHTML=info;$('dockBt').innerHTML=bt;
+}
+$('dockBt').onclick=e=>{const b=e.target.closest('[data-dock]');if(!b)return;const a=b.dataset.dock;
+  if(a==='shop')goTab('shop');else if(a==='fridge')goTab('fridge');else if(a==='menu')goTab('menu');
+  else if(a==='copy'){navigator.clipboard.writeText(st.copyText||'').then(()=>toast('복사했어요. 카톡이나 메모에 붙여 넣으면 돼요.'),()=>toast('복사하지 못했어요. 목록을 길게 눌러 복사해 주세요.'))}
+  else if(a==='empty'){st.stock={};st.toss=[];save();render();toast('냉장고를 비웠어요.')}
+  else if(a==='ask'){if(!st.bought)return;st.nextAsk=true;render()}
+  else if(a==='buy')buyDone();
+  else if(a==='cancel'){st.nextAsk=false;render()}
+  else if(a==='next')nextWeek();
+};
+
+// 카드와 목록 버튼
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-rec],[data-inc],[data-dec],[data-del],[data-f],[data-cook]');if(!t)return;
+  if(t.dataset.cook)return cookToggle(t.dataset.cook);
+  if(t.dataset.rec)return openRecipe(t.dataset.rec);
+  if(t.dataset.f){st.filt=t.dataset.f;save();return render()}
+  if(t.dataset.del){delete st.stock[t.dataset.del];save();return render()}
+  if(st.bought)return toast(LOCKED);
+  const id=t.dataset.inc||t.dataset.dec;const x=st.sel.find(s=>s.id===id);
+  if(t.dataset.inc){if(x)x.n++;else st.sel.push({id,n:1})}else if(x){x.n--;if(x.n<=0)st.sel=st.sel.filter(s=>s!==x)}
+  save();render();if(!$('sheet').hidden)openRecipe(id);
+});
+document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.stock;if(!k)return;const v=Math.max(0,+e.target.value||0);if(v<=0)delete st.stock[k];else st.stock[k]=v;save();setTimeout(render,0)});
+
+// 레시피 창
+function openRecipe(id){
+  const r=RBY[id],home=homeOf(),p=st.people,tp=toolPlan(r,home,st.tools),x=st.sel.find(s=>s.id===id);
+  const need=(r.t||'').split(' ').filter(Boolean).map(g=>g.split('|').map(a=>TN[a]).join(' 또는 '));
+  const ings=Object.entries(r.i).map(([k,v])=>`<li><span>${esc(ING[k].n)}</span><span>${home[k]?'집에 있음':qty(k,v*p)}</span></li>`).join('');
+  const seas=(r.s||[]).map(k=>ING[k].n);
+  $('shIn').innerHTML=`<div class="hd"><h2 id="shTitle">${esc(r.n)}</h2><button class="x" id="shClose" aria-label="닫기">✕</button></div>
+   <div class="mt">${gpill(r)}${r.slot==='b'?'<span class="pill">아침</span>':''}<span>${r.min}분</span><span>· ${p}인분</span>${x?`<span>· ${x.n}끼 담김</span>`:''}</div>
+   ${need.length?`<h4>필요한 도구</h4><p style="margin:0">${need.map(esc).join(', ')}</p>`:''}
+   ${tp.subs.map(([a,b])=>`<div class="tip">${esc(SUBTIP[a+'>'+b]||`${TN[a]} 대신 ${TN[b]}을 쓰면 돼요.`)}</div>`).join('')}
+   <h4>재료 (${p}인분)</h4><ul class="ing">${ings}</ul>
+   ${seas.length?`<h4>양념</h4><p style="margin:0">${seas.map(esc).join(', ')}</p><p class="src" style="margin-top:4px">양념 양은 조리법에 1인분 기준으로 적었어요.</p>`:''}
+   <h4>조리법</h4><ol class="steps">${(STEPS[id]||[]).map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+   <p class="src">${srcName(r)}</p>
+   <div class="acts2">${st.bought?(x?cookBtn(id):''):`<button class="btn main" data-inc="${id}">${x?'한 끼 더 담기':'메뉴에 담기'}</button>${x?`<button class="btn" data-dec="${id}">한 끼 빼기</button>`:''}`}</div>`;
+  $('sheet').hidden=false;$('shClose').focus();
+  $('shClose').onclick=closeRecipe;
+}
+function openInfo(){
+  $('shIn').innerHTML=`<div class="hd"><h2 id="shTitle">이용 안내</h2><button class="x" id="shClose" aria-label="닫기">✕</button></div><div class="info">
+   <h4>가격 정보</h4>
+   <p>마트 가격은 한국소비자원 참가격 생필품 가격 정보(2026년 11월 6~20일 조사)에서 마트별 점포 가격의 중간값을 썼어요. 행사·1+1 표시도 이 조사 기간 기준이에요.</p>
+   <p>토마토, 버섯, 부추, 오징어 같은 일부 신선식품은 한국농수산식품유통공사 KAMIS의 2026년 12월 1일 전국 평균 소매가격을, 돼지고기와 한우는 축산물품질평가원의 2026년 11월 평균 소비자가격(한우 1등급)을, 닭고기, 계란 10구·30구, 수입 소고기·돼지고기, 흰우유는 KAMIS의 2026년 12월 10일 전국 평균 소매가격을 썼어요. 이 재료들은 마트별 가격이 없어서 네 마트 모두 같은 값으로 계산해요.</p>
+   <p>고춧가루, 참깨, 식초, 물엿·올리고당은 참가격 같은 조사 기간 값을 쓰고, 마트에 따라 조사 값이 없으면 KAMIS 2026년 12월 10일 전국 평균(고춧가루·참깨는 중국산)으로 채웠어요. 생강과 레몬도 KAMIS 같은 날 값이에요.</p>
+   <p>후추, 전분, 맛술은 공공 조사 가격이 없어서 2026년 12월 11일 이마트몰·롯데ON 판매가의 평균을 네 마트에 똑같이 넣었어요. 장보기 목록에 "평균가"로 표시돼요. 정확하지 않은 값이니 장 볼 때 매장에서 한 번 더 확인해 주세요.</p>
+   <p>실제 매장 가격이나 행사가와는 다를 수 있어요.</p>
+   <h4>레시피</h4>
+   <p>레시피 일부는 식품의약품안전처 식품안전나라 조리식품 레시피 DB와 TheMealDB(themealdb.com)를 참고해 한 끼 1인분 양으로 바꿨어요. 나머지는 알뜰식탁 기본 레시피예요.</p>
+   <h4>알레르기와 보관</h4>
+   <p>알레르기 필터는 재료마다 흔히 들어가는 성분을 기준으로 해요. 가공식품과 양념은 제품마다 성분이 달라서, 장 볼 때 포장지의 알레르기 표시를 꼭 확인해 주세요.</p>
+   <p>보관 기간은 냉장 기준 대략적인 값이에요.</p>
+   <h4>저장</h4>
+   <p>선택한 조건과 냉장고, 식비 기록은 이 브라우저에만 저장돼요. 다른 기기나 다른 브라우저에서는 보이지 않고, 브라우저 데이터를 지우면 함께 지워져요.</p>
+  </div>`;
+  $('sheet').hidden=false;$('shClose').focus();$('shClose').onclick=closeRecipe}
+$('infoBtn').onclick=openInfo;
+function closeRecipe(){$('sheet').hidden=true}
+$('sheet').onclick=e=>{if(e.target.id==='sheet')closeRecipe()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeRecipe()});
+
+// 시작
+if(st.done){if(!st.sel.length)recommend();showSetup(false);render()}else{showSetup(true);syncSetup()}
+}
+</script>
+</body>
+</html>
