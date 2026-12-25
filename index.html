@@ -303,6 +303,9 @@ input[type=range]{width:100%;accent-color:var(--yolk);height:44px;margin:4px 0 0
 .ri .left{color:var(--green);font-weight:500}
 .ri .fr{color:var(--red)}
 .ri s{color:var(--mute);font-weight:400;font-size:13px;margin-right:4px}
+.ri .npf{display:flex;gap:8px;align-items:flex-end;margin-top:4px}
+.npf label{flex:1}
+.npf input{display:block;width:100%;min-height:42px;margin-top:2px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;color:var(--ink);background:var(--card)}
 .badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;margin-left:4px;vertical-align:1px;background:var(--red);color:#fff}
 .badge.o{background:var(--yolk);color:#1b1a10}
 .badge.e{background:none;color:var(--mute);border:1px solid var(--mute)}
@@ -742,11 +745,11 @@ function needs(plan,people,home,stock){
 }
 
 function shop(plan,people,home,mart,stock){
-  const {need,fromStock}=needs(plan,people,home,stock);let total=0;const items=[],missing=[];
+  const {need,fromStock}=needs(plan,people,home,stock);let total=0;const items=[],missing=[],short={};
   for(const k in need){const b=buyOne(k,need[k],mart);
-    if(!b){missing.push(k);continue}
+    if(!b){missing.push(k);short[k]=need[k];continue}
     total+=b.cost;items.push({key:k,need:need[k],...b})}
-  return {total,items,missing,fromStock};
+  return {total,items,missing,short,fromStock};
 }
 
 function rng(seed){let s=seed%2147483647||7;return()=>(s=s*16807%2147483647)/2147483647}
@@ -1217,7 +1220,7 @@ const BASE_ING=new Set(Object.keys(ING));
 function applyCustom(){
   for(let i=RECIPES.length-1;i>=0;i--)if(RECIPES[i].src==='my'){delete RBY[RECIPES[i].id];delete STEPS[RECIPES[i].id];RECIPES.splice(i,1)}
   for(const k of Object.keys(ING))if(!BASE_ING.has(k)){for(const [nm] of ING[k].p)delete PRICE[nm];delete ING[k]}
-  for(const k in st.customIng){const x=st.customIng[k],nm=x.n+' (직접 입력)';ING[k]={n:x.n,g:'veg',u:x.u,life:7,mine:1,p:[[nm,x.size]]};PRICE[nm]=Object.fromEntries(MARTS.map(m=>[m,x.price]))}
+  for(const k in st.customIng){const x=st.customIng[k],nm=x.n+' (직접 입력)';ING[k]={n:x.n,g:'veg',u:x.u,life:7,mine:1,p:[[nm,x.size||1]]};if(x.price>0&&x.size>0)PRICE[nm]=Object.fromEntries(MARTS.map(m=>[m,x.price]));else ING[k].nop=1}
   for(const r of st.custom){const i={};for(const k in r.i)if(ING[k])i[k]=r.i[k];const c={...r,i,s:(r.s||[]).filter(k=>ING[k]),src:'my'};delete c.steps;RECIPES.push(c);RBY[c.id]=c;STEPS[c.id]=r.steps||[]}
   st.sel=st.sel.filter(x=>RBY[x.id]);st.cooked=st.cooked.filter(id=>RBY[id]);
 }
@@ -1233,6 +1236,9 @@ const chip=(k,l)=>`<button type="button" class="chip" data-k="${k}">${esc(l)}</b
 const slotsOf=()=>{const s=[];for(const d of sortedDays())for(const m of st.meals)s.push(m==='b'?'b':'m');return s};
 const need=()=>{const c={m:0,b:0};for(const x of slotsOf())c[x]++;return c};
 const poolsOf=()=>{const h=homeOf(),ok=r=>available(r,st.mart,h,st.tools,st.alg);return {m:RECIPES.filter(r=>r.slot==='m'&&ok(r)),b:RECIPES.filter(r=>r.slot==='b'&&ok(r))}};
+// 직접 만든 재료 중 가격을 모르는 것은 추천에는 안 넣고, 목록에서 직접 담을 수는 있게 함
+const noPrice=r=>Object.keys(r.i).filter(k=>ING[k].nop&&!st.home.includes(k));
+const myExtra=slot=>{const h=homeOf();for(const k in ING)if(ING[k].nop)h[k]=1;return RECIPES.filter(r=>r.src==='my'&&r.slot===slot&&noPrice(r).length&&available(r,st.mart,h,st.tools,st.alg))};
 const srcName=r=>r.src==='my'?'내가 추가한 메뉴예요.':r.src==='식약처'?'식품의약품안전처 조리식품 레시피 DB를 참고했어요.':r.src==='TheMealDB'?'TheMealDB 레시피를 참고했어요.':'알뜰식탁 기본 레시피예요.';
 const pname=n=>n.replace(/\s*\((?:KAMIS|축평원)[^,)]*(?:,\s*([^)]*))?\)/,(m,u)=>u?`(${u})`:'').replace(/\s*\((?:온라인몰 평균|직접 입력)\)/,'');
 const gpill=r=>{const g=cuisineOf(r);return `<span class="pill" data-g="${g}">${g==='양식'&&r.c&&r.c!=='양식'?esc(r.c):g}</span>`};
@@ -1377,10 +1383,10 @@ function render(){
   if(st.custom.length)F.splice(1,0,['my','내 메뉴']);
   if(st.genres.length)F.unshift(['pref',`선호 음식 (${st.genres.join('·')})`]);else if(st.filt==='pref')st.filt='all';
   $('filt').innerHTML=F.map(([k,l])=>`<button data-f="${k}" aria-pressed="${st.filt===k}">${l}</button>`).join('');
-  const cand=[...pools.m,...(nd.b?pools.b:[])].filter(r=>{const f=st.filt;return f==='all'||(f==='my'&&r.src==='my')||f===r.slot||f===cuisineOf(r)||(f==='pref'&&(r.slot==='b'||st.genres.includes(cuisineOf(r))))});
+  const cand=[...pools.m,...myExtra('m'),...(nd.b?[...pools.b,...myExtra('b')]:[])].filter(r=>{const f=st.filt;return f==='all'||(f==='my'&&r.src==='my')||f===r.slot||f===cuisineOf(r)||(f==='pref'&&(r.slot==='b'||st.genres.includes(cuisineOf(r))))});
   const rows=cand.map(r=>({r,c:extraCost(st.sel,r.id,st.people,home,st.mart,st.stock),in:st.sel.find(x=>x.id===r.id)})).sort((a,b)=>a.c-b.c);
   const shown=st.more?rows:rows.slice(0,12);
-  $('opts').innerHTML=rows.length?`<div class="opts">${shown.map(({r,c,in:i})=>`<div class="opt"><button class="nm" data-rec="${r.id}">${esc(r.n)}</button><span class="ex${c<=0?' free':''}${s.total+c>st.budget?' over':''}">+${won(Math.max(0,c))}${s.total+c>st.budget?'<small>예산 초과</small>':''}</span><button class="add" data-inc="${r.id}">담기</button><span class="mt">${gpill(r)}${r.slot==='b'?'<span class="pill">아침</span>':''}<span>${r.min}분</span>${i?`<span>· ${i.n}끼 담김</span>`:''}</span></div>`).join('')}</div>`+(rows.length>12?`<button class="btn" id="moreBtn" style="margin-top:12px">${st.more?'접기':`${rows.length-12}개 더 보기`}</button>`:''):`<p class="fempty">이 조건에 맞는 요리가 없어요.</p>`;
+  $('opts').innerHTML=rows.length?`<div class="opts">${shown.map(({r,c,in:i})=>`<div class="opt"><button class="nm" data-rec="${r.id}">${esc(r.n)}</button><span class="ex${c<=0?' free':''}${s.total+c>st.budget?' over':''}">+${won(Math.max(0,c))}${s.total+c>st.budget?'<small>예산 초과</small>':''}</span><button class="add" data-inc="${r.id}">담기</button><span class="mt">${gpill(r)}${r.slot==='b'?'<span class="pill">아침</span>':''}<span>${r.min}분</span>${i?`<span>· ${i.n}끼 담김</span>`:''}${noPrice(r).length?`<span>· 가격 모르는 재료 ${noPrice(r).length}가지</span>`:''}</span></div>`).join('')}</div>`+(rows.length>12?`<button class="btn" id="moreBtn" style="margin-top:12px">${st.more?'접기':`${rows.length-12}개 더 보기`}</button>`:''):`<p class="fempty">이 조건에 맞는 요리가 없어요.</p>`;
   if($('moreBtn'))$('moreBtn').onclick=()=>{st.more=!st.more;save();render()};
 
   renderShop(s,over,left,home);renderFridge();renderLog(s);renderDock(s,nd,have);
@@ -1396,23 +1402,27 @@ function renderShop(s,over,left,home){
     const reg=i.lines.reduce((a,l)=>a+(l.pm&&l.pm.r?l.pm.r*l.packs:l.cost),0);
     const det=d.sea?'한 번 사 두면 계속 써요':`필요 ${fmtAmt(i.key,i.need)} · 사는 양 ${fmtAmt(i.key,i.got)}`+(i.left>0.05?` · <span class="left">${fmtAmt(i.key,i.left)} 남아요</span>`:'')+(d.life&&d.life<=5?` · <span class="fr">냉장 ${d.life}일 정도</span>`:'');
     return `<div class="ri"><span class="p">${prod}${d.est?'<span class="badge e">평균가</span>':''}${d.mine?'<span class="badge e">직접 입력</span>':''}</span><span class="c">${reg>i.cost?`<s>${won(reg)}</s>`:''}${won(i.cost)}</span><span class="d">${esc(d.n)} · ${det}</span></div>`};
+  const sh=s.short||{},np=s.missing.filter(k=>ING[k]&&ING[k].mine),ms=s.missing.filter(k=>!np.includes(k));
+  const npLine=k=>`<div class="ri"><span class="p">${esc(ING[k].n)}<span class="badge e">직접 입력</span></span><span class="c">가격 모름</span><span class="d">필요 ${fmtAmt(k,sh[k]||0)}</span>${st.bought?'':`<span class="d npf"><label>한 팩 양(${ING[k].u})<input type="number" min="0" step="any" inputmode="decimal" value="${st.customIng[k].size||''}" data-npsize="${k}"></label><label>한 팩 가격(원)<input type="number" min="0" step="10" inputmode="numeric" data-npprice="${k}"></label><button class="ck" data-npsave="${k}">넣기</button></span>`}</div>`;
   const fs=Object.keys(s.fromStock||{}).filter(k=>!ING[k].sea);
   const promoN=items.filter(i=>i.lines.some(l=>l.pm&&(l.pm.s||l.pm.o))).length,estN=items.filter(i=>ING[i.key].est).map(i=>ING[i.key].n),mineN=items.filter(i=>ING[i.key].mine).length;
   const B=!!st.bought;$('cmpBox').hidden=B;
   $('buyBox').innerHTML=B?`<p class="sub" style="margin-top:22px">잘못 눌렀거나 메뉴를 바꾸고 싶으면 취소할 수 있어요. 냉장고에 넣은 재료도 함께 빠져요.</p><button class="btn" id="buyUndo">장보기 취소</button>`:'';
   if($('buyUndo'))$('buyUndo').onclick=buyUndo;
-  $('receipt').innerHTML=(B?'<span class="stamp">장보기 완료 · 냉장고에 넣었어요</span>':'')+`<h3>${esc(st.mart)} 장보기 목록</h3><div class="meta">${st.people}명 · ${dayText()} · ${items.length}개 품목</div><hr>`
+  $('receipt').innerHTML=(B?'<span class="stamp">장보기 완료 · 냉장고에 넣었어요</span>':'')+`<h3>${esc(st.mart)} 장보기 목록</h3><div class="meta">${st.people}명 · ${dayText()} · ${items.length+np.length}개 품목</div><hr>`
     +(fs.length?`<div class="grp">냉장고 재료로 쓰는 것</div><p class="rnote" style="margin:0 0 6px">${fs.map(k=>esc(ING[k].n)+' '+fmtAmt(k,s.fromStock[k])).join(', ')}</p><hr>`:'')
-    +(fresh.length?`<div class="grp">살 것</div>`+fresh.map(line).join(''):'<p class="rnote">새로 살 재료가 없어요.</p>')
+    +(fresh.length?`<div class="grp">살 것</div>`+fresh.map(line).join(''):np.length?'':'<p class="rnote">새로 살 재료가 없어요.</p>')
+    +(np.length?`<hr><div class="grp">가격 모르는 재료</div>`+np.map(npLine).join('')+(B?'':'<p class="rnote">매장에서 가격을 보고 적으면 합계에 들어가요. 다음에도 그 가격을 써요.</p>'):'')
     +(sea.length?`<hr><div class="grp">기본 양념</div>`+sea.map(line).join(''):'')
     +`<hr><div class="rt"><span>합계</span><span>${won(s.total)}</span></div>`
+    +(np.length?`<p class="rnote" style="margin:0 0 6px">가격 모르는 재료 ${np.length}가지는 합계에서 빠졌어요. 실제로는 더 들어요.</p>`:'')
     +`<div class="rt" style="font-size:18px;color:${over?'var(--red)':'var(--mute)'}"><span>예산 대비</span><span>${over?'+':'−'}${won(Math.abs(left))}</span></div>`
-    +(s.missing.length?`<p class="rnote">이 마트 가격 정보가 없는 재료: ${s.missing.map(k=>esc(ING[k].n)).join(', ')}</p>`:'')
+    +(ms.length?`<p class="rnote">이 마트 가격 정보가 없는 재료: ${ms.map(k=>esc(ING[k].n)).join(', ')}</p>`:'')
     +(mineN?`<p class="rnote">"직접 입력" 재료는 내가 적은 가격이라 네 마트 모두 같은 값으로 계산해요.</p>`:'')
     +(estN.length?`<p class="rnote">${estN.join(', ')}은(는) 마트 조사 가격이 없어 온라인몰 평균값으로 넣었어요. 정확하지 않으니 매장에서 한 번 더 확인해 주세요.</p>`:'')
     +(promoN?`<p class="rnote">행사·1+1은 11월 조사 때 이 마트 점포 절반 이상에서 진행하던 거예요. 지금은 끝났을 수 있어요.</p>`:'')
     ;
-  st.copyText=`[${st.mart} 장보기] ${st.people}명 · ${dayText()}\n`+items.map(i=>'- '+i.lines.map(l=>pname(l.name)+(l.packs>1?' x'+l.packs:'')).join(' + ')+'  '+won(i.cost)).join('\n')+`\n합계 ${won(s.total)}`;st.itemN=items.length;
+  st.copyText=`[${st.mart} 장보기] ${st.people}명 · ${dayText()}\n`+items.map(i=>'- '+i.lines.map(l=>pname(l.name)+(l.packs>1?' x'+l.packs:'')).join(' + ')+'  '+won(i.cost)).concat(np.map(k=>`- ${ING[k].n} ${fmtAmt(k,sh[k]||0)}  가격 모름`)).join('\n')+`\n합계 ${won(s.total)}${np.length?' (가격 모르는 재료 빼고)':''}`;st.itemN=items.length+np.length;
   if(B)return;
   const plan=expand(st.sel);
   const rows=MARTS.map(m=>{const x=shop(plan,st.people,home,m,st.stock);return {m,t:x.total,miss:x.missing}});
@@ -1456,6 +1466,7 @@ function nextWeek(){if(!st.bought)return;const now=new Date();const date=`${now.
 const clone=o=>JSON.parse(JSON.stringify(o));
 function buyDone(){if(st.bought||!st.sel.length)return;const s=st.last,pre=clone(st.stock);
   for(const i of s.items){if(ING[i.key].sea)st.stock[i.key]=1;else st.stock[i.key]=(st.stock[i.key]||0)+i.got}
+  for(const k of s.missing)if(ING[k].mine)st.stock[k]=(st.stock[k]||0)+((s.short||{})[k]||0);
   st.bought={s:clone(s),pre};st.cooked=[];st.toss=[];goTab('fridge');toast('산 재료를 냉장고에 넣었어요. 실제로 산 양과 다르면 고쳐 주세요.')}
 function buyUndo(){if(!st.bought)return;st.stock=st.bought.pre;st.bought=null;st.cooked=[];save();render();toast('장보기를 취소했어요. 메뉴를 다시 바꿀 수 있어요.')}
 function cookAmt(id){const r=RBY[id],x=st.sel.find(s=>s.id===id),home=homeOf(),o={};if(!x)return o;
@@ -1500,7 +1511,10 @@ $('dockBt').onclick=e=>{const b=e.target.closest('[data-dock]');if(!b)return;con
 
 // 카드와 목록 버튼
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-rec],[data-inc],[data-dec],[data-del],[data-f],[data-cook],[data-edit]');if(!t)return;
+  const t=e.target.closest('[data-rec],[data-inc],[data-dec],[data-del],[data-f],[data-cook],[data-edit],[data-npsave]');if(!t)return;
+  if(t.dataset.npsave){const k=t.dataset.npsave,v=a=>+document.querySelector(`[data-np${a}="${k}"]`).value||0,size=v('size'),pr=Math.round(v('price'));
+    if(!(size>0&&pr>0))return toast('한 팩 양과 가격을 둘 다 적어 주세요.');
+    Object.assign(st.customIng[k],{size,price:pr});applyCustom();save();render();return toast('가격을 합계에 넣었어요.')}
   if(t.dataset.edit)return openEditor(t.dataset.edit);
   if(t.dataset.cook)return cookToggle(t.dataset.cook);
   if(t.dataset.rec)return openRecipe(t.dataset.rec);
@@ -1554,7 +1568,7 @@ $('infoBtn').onclick=openInfo;
 // ---------- 나만의 메뉴 만들기 ----------
 let ed=null;
 const newBox=row=>`<div class="enew">
-        <span class="enote">처음 보는 재료예요. 가격을 적어 주면 장보기에 넣어 계산해요.</span>
+        <span class="enote">목록에 없는 재료예요. 가격을 적으면 합계에 넣어 계산해요. 모르면 비워 둬도 돼요.</span>
         <label>단위 <select data-ed="u">${['g','ml','개'].map(u=>`<option${(row.u||'g')===u?' selected':''}>${u}</option>`).join('')}</select></label>
         <label>한 팩 양 <input type="number" min="0" step="any" value="${row.size||''}" data-ed="size" placeholder="예: 300"></label>
         <label>한 팩 가격(원) <input type="number" min="0" step="10" value="${row.price||''}" data-ed="price" placeholder="예: 3980"></label>
@@ -1581,7 +1595,7 @@ function impFill(){const m=ed.imp,found=PARSE.servingsOf(ed.impText);if(!m.manua
   if(!m.done){m.open=true;m.msg=ed.impText.trim()?'재료를 찾지 못했어요. 재료 이름과 양이 보이는 사진인지 확인하거나, 위 글을 고쳐서 다시 채워 주세요.':'사진이나 글에서 읽은 내용이 없어요. 글자가 크고 또렷한 사진으로 다시 넣어 주세요.';return}
   const nw=add.filter(x=>!x.k).length,no=add.filter(x=>x.amt==='').length;
   m.msg=`재료 ${add.length}가지, 양념 ${r.sea.length}가지를 채웠어요. `+(found||m.manual?'':'글에 몇 인분인지 없어서 2인분으로 봤어요. 다르면 위에서 바꿔 주세요. ')
-    +(same?`이미 있는 재료 ${same}가지는 그대로 뒀어요. `:'')+(nw?`처음 보는 재료 ${nw}가지는 한 팩 양과 가격을 적거나 ✕로 빼 주세요. `:'')+(no?`양이 빈 재료 ${no}가지도 채워 주세요. `:'')
+    +(same?`이미 있는 재료 ${same}가지는 그대로 뒀어요. `:'')+(nw?`목록에 없는 재료 ${nw}가지는 가격을 알면 적고, 모르면 비워 두세요. `:'')+(no?`양이 빈 재료 ${no}가지도 채워 주세요. `:'')
     +(r.miss.length?`재료인지 헷갈려서 뺀 것: ${r.miss.join(', ')}. `:'')+'저장하기 전에 양이 맞는지 한 번 봐 주세요.'}
 async function imgData(f){const url=URL.createObjectURL(f);
   try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('image'));i.src=url});
@@ -1667,10 +1681,10 @@ function edSave(){
   for(const r of ed.rows)r.k=findIng(r.name);
   const rows=ed.rows.filter(r=>r.name.trim());if(!rows.length)return warn('재료를 하나 이상 넣어 주세요.');
   for(const r of rows){if(!(+r.amt>0))return warn(`${r.name.trim()}의 양을 적어 주세요.`);
-    if(!r.k&&!(+r.size>0&&+r.price>0)){edRender();return warn(`${r.name.trim()}은(는) 처음 보는 재료예요. 한 팩 양과 가격을 적어 주세요.`)}}
+    if(!r.k&&+r.price>0&&!(+r.size>0)){edRender();return warn(`${r.name.trim()} 한 팩에 얼마나 들었는지 적어 주세요. 가격을 모르면 둘 다 비워 둬도 돼요.`)}}
   const i={};
   rows.forEach((r,j)=>{let k=r.k;if(!k){const nm=r.name.trim();k=Object.keys(st.customIng).find(x=>st.customIng[x].n===nm);
-      if(!k){k='x_'+Date.now().toString(36)+j;st.customIng[k]={n:nm,u:r.u||'g',size:+r.size,price:Math.round(+r.price)}}}
+      if(!k){k='x_'+Date.now().toString(36)+j;st.customIng[k]={n:nm,u:r.u||'g',size:+r.size||0,price:Math.round(+r.price||0)}}}
     i[k]=(i[k]||0)+(+r.amt)});
   const rec={id:ed.id||'u_'+Date.now().toString(36),n,c:ed.c,slot:ed.slot,min:Math.max(1,Math.round(+ed.min||20)),t:ed.tools.join(' '),i,s:ed.sea,
     steps:ed.steps.split('\n').map(s=>s.trim()).filter(Boolean)};
