@@ -63,11 +63,29 @@ async function read(im,q){
     if(m&&m!==last){s+=dict[m];sc+=v;n++}last=m}
   s=s.normalize('NFC').trim();return s&&sc/n>.55?{...q,s}:null}
 
+// 좌우로 나란한 글(레시피 두 개, 재료와 만드는 법)은 섞이지 않게 왼쪽부터 따로 읽음
+const C_HEAD=/(^|\n)[^가-힣\n]*[가-힣 ]{0,14}재료/,C_STEP=/(^|\n)\W*(만드는|만들기|조리|요리\s*(순서|방법)|순서)/,C_ITEM=/[가-힣]{1,}[^\n\d]{0,6}\d[\d./ ]*\s*(g|ml|kg|개|큰술|작은술|스푼|컵|T|t|대|쪽|모|장|줌|알|봉|팩|캔|공기|마리|톨|단|통)/;
+function columns(L){
+  if(L.length<6)return null;
+  const x0=Math.min(...L.map(q=>q.X-q.w/2)),x1=Math.max(...L.map(q=>q.X+q.w/2)),S=[...L].sort((a,b)=>a.Y-b.Y);let best=null;
+  for(let i=12;i<=48;i++){const x=x0+(x1-x0)*i/60;let run=[];const runs=[run];
+    for(const q of S){if(q.X-q.w/2+q.h*.3<x&&q.X+q.w/2-q.h*.3>x)runs.push(run=[]);else run.push(q)}
+    for(const r of runs){const l=r.filter(q=>q.X<x),R=r.filter(q=>q.X>x),n=Math.min(l.length,R.length);if(n<3)continue;
+      const gap=Math.min(...R.map(q=>q.X-q.w/2))-Math.max(...l.map(q=>q.X+q.w/2));const c=best?n-best.n||r.length-best.len||gap-best.gap:1;if(c>0)best={n,gap,len:r.length,l,r:R}}}
+  if(!best)return null;
+  const a=rowsText(best.l),b=rowsText(best.r),cnt=t=>t.split('\n').filter(s=>C_ITEM.test(s)).length;
+  if(!(C_HEAD.test(a)&&(C_HEAD.test(b)||C_STEP.test(b))||cnt(a)>2&&cnt(b)>2))return null;
+  const top=Math.min(...best.l.concat(best.r).map(q=>q.Y)),used=new Set(best.l.concat(best.r)),rest=L.filter(q=>!used.has(q));
+  return [rest.filter(q=>q.Y<top),best.l,best.r,rest.filter(q=>q.Y>=top)]}
+
 // 같은 높이에 있는 조각을 한 줄로 묶음. 칸이 나뉜 표는 탭으로 구분
 function layout(L){
   if(!L.length)return '';
   const wide=L.filter(q=>q.w>q.h*2),ts=(wide.length?wide:L).map(q=>q.t).sort((a,b)=>a-b),t=ts[ts.length>>1],cs=Math.cos(t),sn=Math.sin(t);
   for(const q of L){q.X=q.cx*cs+q.cy*sn;q.Y=-q.cx*sn+q.cy*cs}
+  return flow(L)}
+function flow(L){if(!L.length)return '';const c=columns(L);return c?c.map(flow).filter(Boolean).join('\n'):rowsText(L)}
+function rowsText(L){
   L.sort((a,b)=>a.Y-b.Y);const rows=[];
   for(const q of L){const r=rows[rows.length-1];if(r&&Math.abs(q.Y-r.Y)<.45*Math.min(q.h,r.h)){r.q.push(q);r.Y=r.q.reduce((a,b)=>a+b.Y,0)/r.q.length}else rows.push({Y:q.Y,h:q.h,q:[q]})}
   return rows.map(r=>{r.q.sort((a,b)=>a.X-b.X);return r.q.map((q,i)=>{if(!i)return q.s;const p=r.q[i-1],gap=(q.X-q.w/2)-(p.X+p.w/2);return (gap>q.h*.8?'\t':' ')+q.s}).join('')}).join('\n')}
@@ -91,4 +109,4 @@ if(typeof module==='undefined'){
   self.onmessage=async e=>{const {id,im}=e.data,base=new URL('.',self.location.href).href;const send=(k,p)=>self.postMessage({id,k,p});
     try{await load(base,p=>send('load',p));send('read',0);const text=await recognize(im,p=>send('read',p));self.postMessage({id,k:'done',text})}
     catch(x){self.postMessage({id,k:'error',msg:String(x&&x.message||x)})}};
-}else module.exports={recognize,init:async(o,d,r,t)=>{ort=o;det=await o.InferenceSession.create(d);rec=await o.InferenceSession.create(r);dict=['',...t.split('\n').slice(0,11945),' ']}};
+}else module.exports={recognize,layout,init:async(o,d,r,t)=>{ort=o;det=await o.InferenceSession.create(d);rec=await o.InferenceSession.create(r);dict=['',...t.split('\n').slice(0,11945),' ']}};

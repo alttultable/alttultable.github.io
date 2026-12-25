@@ -430,6 +430,9 @@ input[type=range]{width:100%;accent-color:var(--yolk);height:44px;margin:4px 0 0
 .imp{margin-top:16px;background:var(--green2);border-radius:14px;padding:14px}
 .imp h3{font-size:22px;margin:0 0 4px}
 .imp p{margin:0 0 10px;font-size:14px;color:var(--mute)}
+.imp .igrp{background:var(--card);border-radius:12px;padding:12px;margin:8px 0 12px}
+.imp .igrp p{margin:2px 0 8px}
+.imp .igrp .btn{margin-top:10px}
 .imp .ibt{display:flex;gap:8px;flex-wrap:wrap}
 .imp .pick{display:inline-flex;align-items:center;position:relative;overflow:hidden}
 .ed .imp .pick input{position:absolute;inset:0;min-height:0;margin:0;opacity:0;cursor:pointer;font-size:0}
@@ -1236,10 +1239,42 @@ function parseRecipe(text,serv){
       else if(u&&!['개','g','ml'].includes(u))o.note.push(`글에는 ${n}인분에 ${said}`);
       const p=rows.find(x=>!x.k&&x.name===nm);if(p&&p.u===U)p.amt=round((+p.amt||0)+(+o.amt||0),U);else rows.push(o)}}
   return {rows,sea,seaLine:seaTxt.map(x=>x.v==null?`${x.n} 약간`:`${x.n} ${fmtN(x.v/n)}${x.u||''}`).join(', '),miss,serv:n,...extras(L,a)}}
+// 한 글에 레시피가 여러 개면 [{title, text}]로 나눔. 재료 제목이나 요리 이름이 다시 나오는 곳이 경계
+const R_HEAD=/^[^가-힣A-Za-z0-9]*(?:필요한\s*|기본\s*|필수\s*|주\s*|메인\s*)?(?:재료|준비물|ingredients?)(?![가-힣])(?!\s*(?:손질|준비|를|는|가))/i;
+const bareTitle=s=>tidy(s).replace(/[(\[（【<][^)\]）】>]*(?:인분|기준|분|선택)[^)\]）】>]*[)\]）】>]/g,' ').replace(/\d+\s*(?:인분|분|시간)(?![가-힣])/g,' ')
+  .replace(/^\s*(?:(?:레시피|메뉴|recipe)\s*)?\d{1,2}\s*[.):\-]\s*/i,'').replace(/^[^가-힣A-Za-z0-9]+|[^가-힣A-Za-z0-9)]+$/g,'').replace(/\s*(황금\s*레시피|레시피|만드는\s*(법|방법)|만들기)$/,'').trim();
+function dishTitle(s){if(TALK.test(s)||/조회수|구독/.test(s))return '';const t=bareTitle(s);
+  if(t.length<2||t.length>28||/\d/.test(t)||/[,，]/.test(t)||/[가-힣](을|를|고|에|서)\s/.test(t)||!DISH.test(t)||LEX_LIST.some(x=>x.w===compact(t)))return '';return t}
+function splitRecipes(text){
+  const src=[];
+  for(const x of String(text).replace(/\r/g,'').split('\n')){
+    // "계란찜: 계란 3개, 대파 10g"처럼 한 줄에 이름과 재료가 같이 있으면 나눔
+    const m=x.match(/^([^:：]{2,30})\s*[:：]\s*(.+)$/);
+    if(m&&dishTitle(clean(m[1]))&&pullItems(clean(m[2]),[]).filter(o=>o.v!=null).length>1)src.push(m[1].trim(),m[2]);else if(x.trim())src.push(x.trim())}
+  const L=src.map(x=>clean(x).trim()),head=x=>{if(TALK.test(x))return null;if(R_HEAD.test(x))return {t:''};const m=x.match(/^(.{2,28}?)\s*재료(?![가-힣])/),t=m&&dishTitle(m[1]);return t?{t}:null};
+  const items=x=>TALK.test(x)||STOP.test(x)?0:pullItems(x.replace(/\d+\s*인분/g,' '),[]).filter(o=>o.v!=null&&/[가-힣]/.test(o.name)).length;
+  const cuts=[{at:0,title:''}];let ing=0,steps=0;
+  for(let i=0;i<L.length;i++){const cur=cuts[cuts.length-1],h=head(L[i]);let at=-1,title='';
+    if(ing>1){
+      if(h){at=i;title=h.t;
+        for(let j=i-1;!title&&j>cur.at&&j>=i-3&&!items(L[j])&&!TALK.test(L[j]);j--){const t=dishTitle(L[j]);if(t){at=j;title=t}}
+        // 요리 이름처럼 안 끝나는 제목도 재료 바로 위에 있으면 제목으로 봄
+        if(!title&&i-1>cur.at&&!items(L[i-1])&&!TALK.test(L[i-1])&&!STOP.test(L[i-1])&&!LEX_LIST.some(x=>x.w===compact(L[i-1]))&&steps){const t=bareTitle(L[i-1]);if(t.length>1&&t.length<=24){at=i-1;title=t}}}
+      else{const t=dishTitle(L[i]);if(t&&(steps||!/(떡|면|국수|만두|밥|전)$/.test(t)||/(볶음밥|비빔밥|덮밥|국밥|김밥|주먹밥)$/.test(t))){
+        for(let j=i+1;j<L.length&&j<=i+3&&!TALK.test(L[j])&&!STOP.test(L[j]);j++)if(head(L[j])||items(L[j])){at=i;title=t;break}}}}
+    if(at>=0){cuts.push({at,title});ing=0;steps=0}
+    if(STOP.test(L[i])||TALK.test(L[i]))steps++;ing+=items(L[i])}
+  const out=[];
+  cuts.forEach((c,i)=>{const end=i+1<cuts.length?cuts[i+1].at:L.length,t=src.slice(c.at,end).join('\n');let title=c.title;
+    if(!i)for(let j=0;j<end;j++){const h=head(L[j]);if(h){title=h.t||title||(j&&!TALK.test(L[j-1])?bareTitle(L[j-1]).slice(0,24):'');break}if(items(L[j]))break;title=dishTitle(L[j])||title}
+    const r=parseRecipe(t),p=out[out.length-1];
+    // 재료가 거의 없거나 앞과 같은 요리면(겹치게 찍은 캡처) 앞 레시피에 붙임
+    if(p&&(r.rows.length+r.sea.length<2||title&&compact(title)===compact(p.title)))p.text+='\n'+t;else out.push({title,text:t})});
+  return out}
 function round(v,u){if(u==='g'||u==='ml')return v>=20?Math.round(v):Math.round(v*10)/10;return Math.round(v*100)/100}
 function fmtN(v){const w=Math.floor(v+1e-6),f=v-w,F=[[1/2,'1/2'],[1/3,'1/3'],[2/3,'2/3'],[1/4,'1/4'],[3/4,'3/4'],[1/6,'1/6']];if(f<.02)return String(w);const m=F.find(x=>Math.abs(x[0]-f)<.02);return m?(w?w+' ':'')+m[1]:String(Math.round(v*100)/100)}
 
-return {parseRecipe,servingsOf};
+return {parseRecipe,servingsOf,splitRecipes};
 })();
 </script>
 <script>
@@ -1620,13 +1655,24 @@ const newBox=row=>`<div class="enew">
 let ocrW=null,ocrId=0;
 function impBox(){const m=ed.imp;
   return `<div class="imp"><h3>레시피 사진으로 채우기</h3>
-    <p>블로그나 영상 캡처, 요리책 사진을 넣으면 재료와 양념을 채워 줘요. 사진은 이 기기 안에서만 읽고 밖으로 보내지 않아요.</p>
+    ${ed.grp&&ed.grp.length>1&&!m.busy?`<div class="igrp"><b>레시피 ${ed.grp.length}개를 찾았어요</b><p>하나씩 확인하고 저장해 주세요.</p><div class="ech">${ed.grp.map((e,i)=>`<button type="button" class="echip" data-ed-act="go" data-v="${i}" aria-pressed="${e===ed}">${esc(edName(e,i))}</button>`).join('')}</div><button type="button" class="btn" data-ed-act="drop">이 레시피 빼기</button></div>`:''}
+    <p>블로그나 영상 캡처, 요리책 사진을 넣으면 재료와 양념을 채워 줘요. 한 장에 메뉴가 여러 개 있어도 돼요. 사진은 이 기기 안에서만 읽고 밖으로 보내지 않아요.</p>
     ${m.busy?`<div class="pbar"><i id="impBar"></i></div><p id="impStat" aria-live="polite" style="margin:0">${esc(m.busy)}</p>`
       :`<div class="ibt"><label class="btn main pick">사진 고르기<input type="file" id="impFile" accept="image/*" multiple aria-label="레시피 사진 고르기"></label><button type="button" class="btn" data-ed-act="impText" aria-expanded="${m.open}">${m.open?'글 접기':m.done?'읽은 글 보기':'글 붙여 넣기'}</button></div>`}
     ${m.open&&!m.busy?`<textarea data-ed="impText" rows="7" aria-label="레시피 글" placeholder="재료 (2인분)&#10;돼지고기 300g, 양파 1개&#10;고추장 2큰술">${esc(ed.impText)}</textarea><button type="button" class="btn" data-ed-act="impFill" style="margin-top:8px">${m.done?'고친 글로 다시 채우기':'재료 칸 채우기'}</button>`:''}
     ${m.done&&!m.busy?`<div class="isv"><span>이 레시피는</span><button type="button" data-ed-act="svMinus" aria-label="한 명분 줄이기">−</button><b>${m.serv}인분</b><button type="button" data-ed-act="svPlus" aria-label="한 명분 늘리기">+</button></div>`:''}
     ${m.msg&&!m.busy?`<p class="imsg${m.bad?' bad':''}" role="status">${esc(m.msg)}</p>`:''}</div>`}
-function impFill(){const m=ed.imp,found=PARSE.servingsOf(ed.impText);if(!m.manual)m.serv=found||2;
+// 여러 레시피가 들어 있으면 레시피마다 입력 칸을 따로 만들고 하나씩 보여 줌
+function impFill(){const P=PARSE.splitRecipes(ed.impText),g=ed.grp||[ed],at=g.indexOf(ed),first=ed;
+  if(P.length<2){if(!ed.grp&&P[0])ed.hint=P[0].title;return fillOne()}
+  const add=P.map((p,i)=>{const e=i?newEd(null):first;if(i){e.slot=first.slot;e.c=first.c}e.impText=p.text;e.hint=p.title;return e});
+  g.splice(at,1,...add);for(const e of add){e.grp=g;ed=e;fillOne()}ed=first}
+function goEd(e){ed=e;
+  // 앞 메뉴에서 새로 저장한 재료는 여기서도 아는 재료로 바꿈
+  for(const r of ed.rows)if(!r.k&&(r.k=findIng(r.name))&&(r.u||'g')!==ING[r.k].u){r.amt='';r.note=`이 재료는 ${ING[r.k].u} 단위로 저장돼 있어요. 양을 다시 적어 주세요.`}
+  edRender();$('shIn').scrollTop=0}
+const edName=(e,i)=>e.n.trim()||`레시피 ${i+1}`;
+function fillOne(){const m=ed.imp,found=PARSE.servingsOf(ed.impText);if(!m.manual)m.serv=found||2;
   const r=PARSE.parseRecipe(ed.impText,m.serv);
   ed.rows=ed.rows.filter(x=>!x.imp&&x.name.trim());ed.sea=ed.sea.filter(k=>!m.sea.includes(k));
   const have=new Set(ed.rows.map(x=>x.name.trim())),add=r.rows.filter(x=>!have.has(x.name)),same=r.rows.length-add.length;
@@ -1635,7 +1681,7 @@ function impFill(){const m=ed.imp,found=PARSE.servingsOf(ed.impText);if(!m.manua
   if(!ed.rows.length)ed.rows.push({k:null,name:'',amt:''});
   // 직접 고친 칸은 건드리지 않음
   const T=ed.touch,also=[];
-  if(!T.n){ed.n=r.title;if(r.title)also.push('이름')}if(!T.min){ed.min=r.min||20;if(r.min)also.push('시간')}if(!T.tools){ed.tools=r.tools.length?r.tools:['pan'];if(r.tools.length)also.push('도구')}
+  if(!T.n){ed.n=(ed.grp?ed.hint||r.title:r.title||ed.hint)||'';if(ed.n)also.push('이름')}if(!T.min){ed.min=r.min||20;if(r.min)also.push('시간')}if(!T.tools){ed.tools=r.tools.length?r.tools:['pan'];if(r.tools.length)also.push('도구')}
   if(!T.steps){ed.steps=r.steps.join('\n');if(r.steps.length)also.push('조리법')}
   const st0=ed.steps.split('\n').filter(x=>x.trim()&&!x.startsWith('1인분 양념: '));if(r.seaLine)st0.unshift('1인분 양념: '+r.seaLine);ed.steps=st0.join('\n');
   m.done=!!(r.rows.length||r.sea.length);m.bad=!m.done;
@@ -1668,12 +1714,14 @@ const findIng=nm=>{nm=String(nm).trim();return Object.keys(ING).find(k=>!ING[k].
 const edOK=r=>!(st.bought&&st.sel.some(x=>x.id===r));
 function openEditor(id){
   if(id&&!edOK(id))return toast(LOCKED);
+  ed=newEd(id);edRender();$('sheet').hidden=false;$('shIn').scrollTop=0;
+}
+function newEd(id){
   const r=id?RBY[id]:null,mine=r&&r.src==='my';
-  ed={id:mine?id:null,del:false,n:r?(mine?r.n:r.n+' (내 버전)'):'',slot:r?r.slot:'m',c:r?cuisineOf(r):'한식',min:r?r.min:20,
+  return {id:mine?id:null,del:false,n:r?(mine?r.n:r.n+' (내 버전)'):'',slot:r?r.slot:'m',c:r?cuisineOf(r):'한식',min:r?r.min:20,
     tools:r?(r.t||'').split(' ').filter(Boolean).map(g=>g.split('|')[0]):['pan'],
     rows:r?Object.entries(r.i).map(([k,v])=>({k,name:ING[k].n,amt:v})):[{k:null,name:'',amt:''}],
     sea:r?[...(r.s||[])]:[],steps:r?(STEPS[id]||[]).join('\n'):'',impText:'',imp:{open:false,busy:'',serv:2,manual:false,done:false,msg:'',bad:false,sea:[]},touch:r?{n:1,min:1,tools:1,steps:1}:{}};
-  edRender();$('sheet').hidden=false;$('shIn').scrollTop=0;
 }
 function edRender(){
   const ingNames=Object.keys(ING).filter(k=>!ING[k].sea).map(k=>`<option value="${esc(ING[k].n)}">`).join('');
@@ -1699,7 +1747,7 @@ function edRender(){
    <label class="ef">조리법 <small>한 줄에 한 단계씩</small><textarea data-ed="steps" rows="5" placeholder="양파를 채 썰어요.&#10;팬에 기름을 두르고 볶아요.">${esc(ed.steps)}</textarea></label>
    <p class="ewarn" id="edWarn"></p>
    <p class="src">직접 추가한 재료는 알레르기 필터에 걸리지 않아요. 장 볼 때 성분을 확인해 주세요.</p>
-   <div class="acts2"><button type="button" class="btn main" data-ed-act="save">저장</button><button type="button" class="btn" data-ed-act="cancel">취소</button>${ed.id?`<button type="button" class="btn" data-ed-act="del" style="margin-left:auto;color:var(--red)">${ed.del?'정말 삭제':'삭제'}</button>`:''}</div>
+   <div class="acts2"><button type="button" class="btn main" data-ed-act="save">${ed.grp&&ed.grp.length>1?'저장하고 다음 메뉴':'저장'}</button><button type="button" class="btn" data-ed-act="cancel">취소</button>${ed.id?`<button type="button" class="btn" data-ed-act="del" style="margin-left:auto;color:var(--red)">${ed.del?'정말 삭제':'삭제'}</button>`:''}</div>
   </div>`;
   $('shClose').onclick=closeRecipe;
   const box=$('ed');
@@ -1714,7 +1762,9 @@ function edRender(){
     if(a==='slot')ed.slot=v;else if(a==='c')ed.c=v;else if(a==='tool'){ed.tools=toggle(ed.tools,v);ed.touch.tools=1}else if(a==='sea')ed.sea=toggle(ed.sea,v);
     else if(a==='impText')ed.imp.open=!ed.imp.open;
     else if(a==='impFill'){ed.imp.manual=false;impFill()}
-    else if(a==='svMinus'||a==='svPlus'){ed.imp.serv=Math.max(1,Math.min(20,ed.imp.serv+(a==='svPlus'?1:-1)));ed.imp.manual=true;impFill()}
+    else if(a==='svMinus'||a==='svPlus'){ed.imp.serv=Math.max(1,Math.min(20,ed.imp.serv+(a==='svPlus'?1:-1)));ed.imp.manual=true;fillOne()}
+    else if(a==='go')return goEd(ed.grp[+v]);
+    else if(a==='drop'){const g=ed.grp,i=g.indexOf(ed);g.splice(i,1);return goEd(g[Math.min(i,g.length-1)])}
     else if(a==='add')ed.rows.push({k:null,name:'',amt:''});
     else if(a==='rm'){ed.rows.splice(+b.closest('.erow').dataset.i,1);if(!ed.rows.length)ed.rows.push({k:null,name:'',amt:''})}
     else if(a==='cancel')return ed.id?openRecipe(ed.id):closeRecipe();
@@ -1736,7 +1786,9 @@ function edSave(){
   const rec={id:ed.id||'u_'+Date.now().toString(36),n,c:ed.c,slot:ed.slot,min:Math.max(1,Math.round(+ed.min||20)),t:ed.tools.join(' '),i,s:ed.sea,
     steps:ed.steps.split('\n').map(s=>s.trim()).filter(Boolean)};
   const at=st.custom.findIndex(r=>r.id===rec.id);if(at>=0)st.custom[at]=rec;else st.custom.push(rec);
-  applyCustom();buildPan();save();ed=null;if(st.done&&$('setup').hidden)render();openRecipe(rec.id);toast('나만의 메뉴를 저장했어요.');
+  applyCustom();buildPan();save();
+  const g=ed.grp;if(g&&g.length>1){const j=g.indexOf(ed);g.splice(j,1);if(st.done&&$('setup').hidden)render();goEd(g[Math.min(j,g.length-1)]);return toast(`${n} 저장했어요. 남은 레시피 ${g.length}개`)}
+  ed=null;if(st.done&&$('setup').hidden)render();openRecipe(rec.id);toast('나만의 메뉴를 저장했어요.');
 }
 function edDelete(){const id=ed.id;st.custom=st.custom.filter(r=>r.id!==id);applyCustom();save();ed=null;closeRecipe();if(st.done&&$('setup').hidden)render();toast('메뉴를 지웠어요.')}
 $('myNew').onclick=()=>openEditor(null);
