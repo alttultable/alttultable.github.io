@@ -6,7 +6,7 @@
 <title>알뜰식탁</title>
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#1e6a44">
-<meta name="claude:search" content="한국 마트 가격과 농축산물 평균 소매가격으로 일주일 메뉴와 장보기 목록을 짜 주는 웹 도구. 마트, 인원, 요일, 끼니, 예산, 음식 취향, 알레르기, 조리 도구를 6단계로 고르면 추천 메뉴가 나오고, 메뉴를 넣고 뺄 때마다 추가 비용과 영수증 모양 장보기 목록이 바뀐다. 레시피, 냉장고 남은 재료, 주차별 식비 기록도 있다. 식단 플래너, 밀플래너, 예산 장보기.">
+<meta name="claude:search" content="한국 마트 가격과 농축산물 평균 소매가격으로 일주일 메뉴와 장보기 목록을 짜 주는 웹 도구. 마트, 인원, 요일, 끼니, 예산, 음식 취향, 알레르기, 조리 도구를 6단계로 고르면 추천 메뉴가 나오고, 메뉴를 넣고 뺄 때마다 추가 비용과 영수증 모양 장보기 목록이 바뀐다. 레시피, 냉장고 남은 재료, 주차별 식비 기록도 있다. 레시피 캡처나 사진을 넣으면 글자를 읽어 나만의 메뉴 재료 칸을 채운다. 식단 플래너, 밀플래너, 예산 장보기.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
 <style>
@@ -423,6 +423,22 @@ input[type=range]{width:100%;accent-color:var(--yolk);height:44px;margin:4px 0 0
 .enew label{font-size:13px;font-weight:500}
 .enote{grid-column:1/-1;font-size:13px;font-weight:400;color:var(--ink)}
 @media(max-width:420px){.enew{grid-template-columns:minmax(0,1fr)}}
+.erow .rn{grid-column:1/-1;font-size:13px;font-weight:400;color:var(--mute);line-height:1.45;margin-top:-2px}
+.imp{margin-top:16px;background:var(--green2);border-radius:14px;padding:14px}
+.imp h3{font-size:22px;margin:0 0 4px}
+.imp p{margin:0 0 10px;font-size:14px;color:var(--mute)}
+.imp .ibt{display:flex;gap:8px;flex-wrap:wrap}
+.imp .pick{display:inline-flex;align-items:center;position:relative;overflow:hidden}
+.ed .imp .pick input{position:absolute;inset:0;min-height:0;margin:0;opacity:0;cursor:pointer;font-size:0}
+.imp .pick:focus-within{outline:3px solid var(--yolk);outline-offset:2px}
+.imp .pbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:12px 0 6px}
+.imp .pbar i{display:block;height:100%;width:0;background:var(--green)}
+.ed .imp textarea{min-height:150px;font-size:15px;background:var(--card)}
+.imp .isv{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 0;font-size:15px}
+.imp .isv button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:20px;cursor:pointer}
+.imp .isv b{min-width:3.4em;text-align:center}
+.imp .imsg{margin:10px 0 0;color:var(--ink)}
+.imp .imsg.bad{color:var(--red)}
 .ewarn{color:var(--red);font-size:14px;font-weight:700;margin:12px 0 0;min-height:1em}
 </style>
 <style>
@@ -1003,6 +1019,184 @@ const SUBTIP={
 if(typeof module!=='undefined')module.exports={STEPS,SUBTIP};
 </script>
 <script>
+const PARSE=(()=>{
+// 레시피 글(사진에서 읽은 글 포함)에서 재료 이름과 양을 뽑아 ING 키, 1인분 양으로 바꿈
+const LEX={
+  // 이름: 같은 재료로 봐도 되는 말. ~ 는 '비슷한 재료'라서 화면에 알려 줌. w: 단위 하나의 무게(ING 단위 기준)
+  egg:['계란 달걀 특란 대란','노른자 계란노른자 달걀노른자 흰자 계란흰자 메추리알',{개:1,알:1,구:1,판:30,g:1/50}],
+  onion:['양파','적양파 자색양파',{개:200,통:200,줌:50,컵:120,큰술:12}],
+  gonion:['대파 파 흰대파','쪽파 실파 파채',{대:100,뿌리:100,개:100,줄기:100,단:650,줌:30,컵:60,큰술:8,cm:3}],
+  potato:['감자','알감자',{개:150,알:150}],
+  carrot:['당근','',{개:200,토막:60,줌:40,컵:110,큰술:10}],
+  cabbage:['양배추','적양배추 양배추잎',{통:1500,개:1500,장:40,줌:50,컵:80}],
+  zucchini:['애호박 호박','쥬키니 주키니 돼지호박',{개:1,토막:.3,g:1/300}],
+  sprout:['콩나물','',{봉:380,줌:70}],
+  tofu:['두부 부침두부 찌개두부 부침용두부 찌개용두부','순두부 연두부',{모:300,팩:300,개:300}],
+  belly:['삼겹살 돼지삼겹살 대패삼겹살 통삼겹살','',{근:600,줄:120,줌:100}],
+  neck:['돼지고기 돼지앞다리살 앞다리살 목살 돼지목살 돼지고기앞다리살 돼지고기목살 돼지앞다리 목심 돼지목심','다진돼지고기 돼지고기다짐육 제육용돼지고기 돼지뒷다리살 뒷다리살 돼지고기뒷다리살 돼지등심 돼지고기등심 돼지안심 돼지고기안심 잡채용돼지고기 찌개용돼지고기',{근:600,컵:200,큰술:15,줌:100}],
+  rice:['밥 햇반 쌀밥 즉석밥 흰쌀밥 공기밥','찬밥 현미밥 잡곡밥',{공기:1,그릇:1,개:1,인분:1,g:1/210,컵:.8}],
+  kimchi:['김치 배추김치 포기김치 신김치 익은김치 잘익은김치','묵은지 김치국물',{포기:1600,쪽:400,컵:150,줌:80,국자:80,큰술:15}],
+  ramen:['라면 라면사리','',{개:1,봉:1,인분:1}],
+  tuna:['참치캔 참치 참치통조림 통조림참치 캔참치','',{캔:1,통:1,개:1,g:1/150,큰술:.1}],
+  spam:['스팸 통조림햄 런천미트','',{캔:200,통:200,개:200}],
+  fishcake:['어묵 사각어묵 오뎅','',{장:45,개:45,봉:200}],
+  dumpling:['만두 고기만두 냉동만두','김치만두 물만두 왕만두 군만두',{개:35,알:35}],
+  curry:['카레가루 카레','고형카레',{큰술:8,작은술:3,봉:100,개:20}],
+  jjajang:['3분짜장 짜장소스','',{개:1,봉:1,인분:1}],
+  tteok:['떡볶이키트','',{팩:1,개:1}],
+  pasta:['스파게티면 스파게티 파스타 파스타면','페투치네 링귀니 펜네 푸실리 마카로니',{인분:100,줌:100}],
+  somen:['소면 국수 국수면','중면 소면국수',{인분:100,줌:100}],
+  udon:['우동 우동면 우동사리','',{인분:1,개:1,봉:1,g:1/200}],
+  milk:['우유 흰우유','저지방우유',{컵:200,큰술:15,작은술:5,팩:200,종이컵:180}],
+  bread:['식빵','샌드위치빵 빵',{장:35,쪽:35,개:35}],
+  cheese:['슬라이스치즈 체다치즈 체다슬라이스치즈 치즈','',{장:18,개:18}],
+  cereal:['시리얼 콘푸로스트 콘푸라이트','',{컵:35}],
+  spinach:['시금치','섬초',{단:325,봉:325,줌:50,포기:25}],
+  cucumber:['오이 백오이 백다다기오이','취청오이',{개:1,g:1/200}],
+  lettuce:['적상추 상추','청상추 양상추',{장:6,줌:40}],
+  mushroom:['양송이버섯 양송이','',{개:20,팩:150,줌:50}],
+  radish:['무 무우','알타리무',{개:1500,통:1500,토막:200,줌:60,컵:120,cm:75}],
+  seaweed:['미역 자른미역 건미역 마른미역','',{줌:10,큰술:3,봉:50}],
+  mackerel:['고등어 생고등어','자반고등어 고등어통조림',{마리:1,토막:.25,g:1/400}],
+  sweetpot:['고구마','밤고구마 호박고구마',{개:200}],
+  garlic:['마늘 깐마늘 통마늘 다진마늘 간마늘 편마늘 마늘편','',{쪽:5,톨:5,알:5,개:5,큰술:15,작은술:5,통:40,줌:40}],
+  bacon:['베이컨','',{줄:16,장:16,개:16,팩:80}],
+  ketchup:['케첩 케찹 토마토케첩 토마토케찹','',{큰술:16,작은술:5,컵:220}],
+  flour:['밀가루 중력분 중력밀가루','부침가루 튀김가루 박력분 강력분',{큰술:8,작은술:3,컵:110}],
+  butter:['버터 무염버터 가염버터','마가린',{큰술:14,작은술:5,조각:10,개:10}],
+  tomato:['토마토 완숙토마토','',{개:200}],
+  pepper:['피망 청피망 홍피망','',{개:100}],
+  paprika:['파프리카 노란파프리카 빨간파프리카 주황파프리카','',{개:1,g:1/200}],
+  chive:['부추','영양부추 실부추',{줌:50,단:500,큰술:5}],
+  perilla:['깻잎 깻잎순','',{장:2,묶음:20,봉:30}],
+  broccoli:['브로콜리','',{송이:1,개:1,줌:.2,g:1/300}],
+  eggplant:['가지','',{개:1,g:1/150}],
+  chili:['청양고추 고추 매운고추','청고추 풋고추 홍고추 빨간고추 붉은고추 오이고추',{개:10,큰술:8}],
+  napa:['배추 알배추 알배기배추 쌈배추 알배기','배추잎 배춧잎 얼갈이배추 얼갈이',{포기:1750,통:1750,장:60,줌:60}],
+  oyster:['느타리버섯 느타리','만가닥버섯',{팩:200,줌:50,봉:200}],
+  kingoyster:['새송이버섯 새송이','',{개:80,봉:300}],
+  enoki:['팽이버섯 팽이','',{봉:1,팩:1,개:1,줌:.3,g:1/150}],
+  squid:['오징어 물오징어 생오징어','손질오징어 냉동오징어 한치',{마리:1,g:1/250}],
+  banana:['바나나','',{개:120}],
+  apple:['사과','',{개:1,g:1/250}],
+  tonkatsu:['돈까스 돈가스 냉동돈까스','',{장:110,개:110}],
+  beef:['소고기 쇠고기 불고기감 소불고기 불고기용소고기 소고기불고기감','다진소고기 다진쇠고기 소고기다짐육 우삼겹 차돌박이 소고기등심 소고기안심 샤브샤브용소고기 잡채용소고기 스테이크',{근:600,줌:80,컵:200,큰술:15}],
+  chicken:['닭고기 닭 생닭 닭볶음탕용닭 토막닭 통닭','닭가슴살 닭다리살 닭다리 닭안심 닭봉 닭날개 닭정육',{마리:1000,개:120,쪽:120,덩이:120}],
+  beefsoup:['소고기국거리 국거리소고기 국거리용소고기 양지 소고기양지 국거리 쇠고기국거리','사태',{근:600,줌:80}],
+  ham:['김밥햄 김밥용햄','햄 슬라이스햄 비엔나소시지',{줄:15,장:15,개:15}],
+  ginger:['생강 다진생강 간생강','생강즙 생강가루 생강청',{쪽:5,톨:5,개:20,큰술:12,작은술:4}],
+  lemon:['레몬','레몬즙',{개:1,큰술:.35,작은술:.12,조각:.15,쪽:.15}],
+  soy:['간장 진간장 양조간장 왜간장','국간장 조선간장 집간장 쯔유'],gochu:['고추장'],doen:['된장','미소 미소된장 집된장'],
+  oil:['식용유 기름 콩기름 카놀라유 포도씨유 해바라기유 튀김기름','올리브유 올리브오일'],sugar:['설탕 백설탕','흑설탕 황설탕 갈색설탕'],salt:['소금 꽃소금 구운소금 가는소금','천일염 굵은소금 맛소금'],
+  sesame:['참기름'],sesameseed:['통깨 깨 참깨 볶은깨 볶음참깨 깨소금 참깨가루'],gochugaru:['고춧가루 고추가루 고운고춧가루 굵은고춧가루'],vinegar:['식초 사과식초 양조식초','현미식초 2배식초'],
+  oligo:['올리고당 물엿 요리당','조청'],blackpep:['후추 후춧가루 후추가루 흑후추 통후추 순후추'],starch:['전분 전분가루 감자전분 녹말 녹말가루','옥수수전분 전분물'],mirin:['맛술 미림 미향','청주 소주 요리술 정종']
+};
+// 끝 글자가 같아도 다른 재료
+const LEX_NOT=/^(방울토마토|대추토마토|땅콩버터|초고추장|건고추|마른고추|건표고|아몬드우유|귀리우유|초콜릿우유|단호박|늙은호박|땅콩가지|열무|순무|콜라비무|열무김치|총각김치|깍두기|파김치|물김치|백김치|밀떡|훈제오징어|마른오징어|진미채오징어|건오징어|통조림고등어|저당설탕|비빔면|쌀국수|쌀국수면|떡국|두부면|유부|비엔나|메밀국수|칼국수|모닝빵|마늘빵|훈제닭가슴살)$/;
+const LEX_SKIP=/^(물|생수|찬물|냉수|뜨거운물|끓는물|미지근한물|따뜻한물|얼음|얼음물|면수|쌀뜨물|정수물)$/;
+const U_ALIAS={T:'큰술',Ts:'큰술',TS:'큰술',tbsp:'큰술',Tbsp:'큰술',TBSP:'큰술',스푼:'큰술',숟가락:'큰술',숟갈:'큰술',숟:'큰술',수저:'큰술',밥숟가락:'큰술',밥숟갈:'큰술',밥스푼:'큰술',S:'큰술',t:'작은술',ts:'작은술',tsp:'작은술',티스푼:'작은술',차스푼:'작은술',C:'컵',cup:'컵',cups:'컵',Cup:'컵',종이컵:'컵',G:'g',그램:'g',그람:'g',gr:'g',KG:'kg',Kg:'kg',킬로:'kg',ML:'ml',mL:'ml',m1:'ml',mI:'ml',cc:'ml',CC:'ml',리터:'L',l:'L',봉지:'봉',포:'봉',CM:'cm',송이:'송이',가닥:'줄',덩어리:'덩이'};
+const U_RE='밥숟가락|밥숟갈|밥스푼|큰술|작은술|티스푼|차스푼|스푼|숟가락|숟갈|숟|수저|종이컵|컵|공기|그릇|국자|인분|그램|그람|킬로|리터|kg|KG|Kg|gr|g|G|ml|mL|ML|m1|mI|cc|CC|L|l|cm|CM|tbsp|Tbsp|TBSP|tsp|Ts|TS|ts|cups|cup|Cup|T|t|C|S|개|알|구|판|통|모|쪽|톨|대|뿌리|줄기|줄|단|장|줌|봉지|봉|포기|포|팩|캔|마리|토막|조각|근|묶음|송이|가닥|덩어리|덩이|꼬집';
+const N_KO={반:.5,한:1,두:2,세:3,네:4,다섯:5,여섯:6};
+const NUM='\\d+\\s*[+와과]\\s*\\d+\\s*/\\s*\\d+|\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|/\\s*\\d+|\\d+(?:\\.\\d+)?';
+const VAGUE='적당량|적당히|적당|약간|조금|소량|취향껏|취향대로|톡톡|한\\s*꼬집|두\\s*꼬집|\\d\\s*꼬집|넉넉히';
+const AMT_RE=new RegExp(`(?:약\\s*|총\\s*|각각\\s*|각\\s*)?(?:(${NUM})(?:\\s*[~\\-–]\\s*(${NUM}))?\\s*(${U_RE})?(?:\\s*(반))?(?![가-힣A-Za-z])|(반|한|두|세|네|다섯|여섯)\\s*(${U_RE})(?:\\s*(반))?(?![가-힣A-Za-z])|(${VAGUE}))(?:씩|정도|가량|분량)?`);
+const ONLY_AMT=new RegExp('^\\s*'+AMT_RE.source+'\\s*(?:[(].*[)])?\\s*$');
+const compact=s=>s.normalize('NFC').replace(/[^가-힣A-Za-z0-9]/g,'');
+const jamo=s=>[...s.normalize('NFD')];
+function dist(a,b,mx){a=jamo(a);b=jamo(b);if(Math.abs(a.length-b.length)>mx)return 9;let p=b.map((_,i)=>i+1);p.unshift(0);
+  for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
+const LEX_LIST=[];for(const k in LEX){if(!ING[k])continue;LEX[k].slice(0,2).forEach((x,j)=>{if(typeof x==='string')for(const w of x.split(' ').filter(Boolean))LEX_LIST.push({w,k,near:j===1})})}
+LEX_LIST.sort((a,b)=>b.w.length-a.w.length);
+// 이름 → {k, near(비슷한 재료), fix(잘못 읽은 글자를 고침)}
+function matchName(name){
+  const raw=compact(name);if(!raw)return null;
+  for(const k in ING)if(ING[k].mine&&compact(ING[k].n)===raw)return {k};
+  const cut=raw.replace(/^(신선한|싱싱한|국내산|국산|수입산|한우|손질한|손질된|손질|냉동|냉장|채썬|채썰은|썬|다진|삶은|데친|볶은|구운|잘익은|얇게썬|송송썬|유기농|굵은|고운|큰|작은|중간)+/,'').replace(/(다진것|간것|채썬것|썬것|즙낸것)$/,'');
+  for(const s of [raw,cut]){if(!s)continue;const e=LEX_LIST.find(x=>x.w===s);if(e)return e}
+  if(LEX_NOT.test(raw)||LEX_NOT.test(cut))return null;
+  // "묵은 배추김치"처럼 앞에 꾸미는 말이 붙은 경우
+  const e=LEX_LIST.find(x=>x.w.length>1&&x.w!=='치즈'&&x.w!=='카레'&&cut.endsWith(x.w));if(e)return {...e,near:e.near||cut.length>e.w.length};
+  // 사진에서 한두 획 잘못 읽은 경우
+  if(cut.length>=3){let b=null,bd=9;for(const x of LEX_LIST){if(x.w.length<3||x.w.length!==cut.length)continue;const mx=x.w.length>3?2:1,d=dist(cut,x.w,mx);if(d<=mx&&d<bd){b=x;bd=d}}if(b)return {...b,fix:1}}
+  return null}
+const numOf=s=>{s=s.trim();let m;if(m=s.match(/^(\d+)\s*[+와과\s]\s*(\d+)\s*\/\s*(\d+)$/))return +m[1]+m[2]/m[3];if(m=s.match(/^(\d+)\s*\/\s*(\d+)$/))return m[1]/m[2];if(m=s.match(/^\/\s*(\d+)$/))return 1/m[1];return +s};
+function clean(t){return String(t).replace(/\r/g,'')
+  .replace(/(\d?)\s?([½⅓⅔¼¾⅛⅕])/g,(m,a,f)=>(a?a+' ':'')+({'½':'1/2','⅓':'1/3','⅔':'2/3','¼':'1/4','¾':'3/4','⅛':'1/8','⅕':'1/5'})[f])
+  .normalize('NFKC').replace(/⁄/g,'/').replace(/[×xX]\s*(?=\d)/g,' ').replace(/(\d),(\d{3})(?!\d)/g,'$1$2').replace(/(\d)\s*[Oo](?=\s*(?:g|ml|개))/g,'$10')
+  .replace(/https?:\S+|#\S+/g,' ')}
+function servingsOf(t){const m=clean(t).match(/(\d+)\s*(?:[~\-]\s*\d+\s*)?(?:인분|인\s*기준|人分|servings?)/i);return m&&+m[1]>0&&+m[1]<=20?+m[1]:null}
+// 한 줄에서 [이름, 양, 단위] 여러 개를 차례로 뽑음
+function pullItems(line,out){
+  // 표처럼 이름과 양이 떨어져 있으면 한 재료로 붙임
+  const cells=line.split('\t');line=cells.reduce((a,c)=>a&&ONLY_AMT.test(c)&&!/\d/.test(a.split('\t').pop())?a+' '+c.trim():a?a+'\t'+c:c,'');
+  // 괄호 속 무게는 앞의 "2개"보다 정확하니 살리고, 나머지 괄호 설명은 뺌
+  let s=line.replace(/[(\[（]([^)\]）]*)[)\]）]/g,(m,x)=>{const w=x.match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|mL|ML|L|그램)/);return w?` @${w[1]}${w[2]}@ `:' '});
+  for(const seg of s.split(/[,，、·•ㆍ|;\t]|\s\/\s|\s\+\s/)){let r=seg.trim().replace(/^[^가-힣A-Za-z0-9@/]+/,'').replace(/^[A-Za-z]\s+(?=[가-힣])/,'');
+    for(let guard=0;r&&guard<12;guard++){
+      const w=r.match(/@([\d.]+)([A-Za-z가-힣]+)@/),z=r.replace(/@[^@]*@/g,x=>' '.repeat(x.length)),m=z.match(AMT_RE);
+      if(!m||(m.index===0&&!w)){const nm=z.replace(/[:：=\-]+/g,' ').trim();if(w&&nm){out.push({name:nm,v:+w[1],u:w[2]})}else if(nm)out.push({name:nm,v:null,u:null,bare:1});break}
+      const name=z.slice(0,m.index).replace(/[:：=\-~.]+\s*$/,'').trim();let v=null,u=null;
+      if(m[1]!=null){v=numOf(m[1]);u=m[3]||null;if(m[4])v+=.5}else if(m[5]){v=N_KO[m[5]];u=m[6];if(m[7])v+=.5}
+      let e=m.index+m[0].length;if(u==='꼬집'){v=null;u=null}
+      const o={name,v,u,odd:!!(m[1]&&/^\s*\//.test(m[1])),range:!!m[2]};
+      if(w){const wi=r.indexOf('@'),we=r.indexOf('@',wi+1)+1;if(wi<=e+3){o.v=+w[1];o.u=w[2];o.odd=false;e=Math.max(e,we)}}
+      if(name)out.push(o);r=r.slice(e).trim()}}
+  return out}
+const HEAD=/재료|준비물|양념|소스|드레싱|밑간|육수|고명|토핑|ingredients?/i;
+const STOP=/^(\W*)(만드는\s*(법|방법|순서|과정)|만들기|조리\s*(법|순서|방법|과정)|요리\s*(순서|방법|과정)|레시피\s*(순서|과정)|순서|과정|recipe|step|how to|팁|tip)/i;
+const TALK=/(요|다|죠|까|니다|세요|어요|아요)[.!?~:)^\s]*$/;
+function parseRecipe(text,serv){
+  // 이름 다음 줄에 양만 따로 있는 글은 한 줄로 합침
+  const L=[];for(const x of clean(text).split('\n').map(x=>x.trim()).filter(Boolean)){const p=L[L.length-1];if(p&&ONLY_AMT.test(x)&&!/\d/.test(p)&&!TALK.test(p)&&!HEAD.test(p))L[L.length-1]=p+' '+x;else L.push(x)}
+  let a=L.findIndex(x=>/(^|[^가-힣])(주\s*|필수\s*|메인\s*|기본\s*|필요한\s*)?재료(?!비|를|가|는|은|손질)/.test(x)&&!TALK.test(x));const hasHead=a>=0;if(a<0)a=0;
+  const got=[];
+  for(let i=a;i<L.length;i++){let s=L[i];
+    if(got.length&&(STOP.test(s)||/^(\d+[.)]|STEP\s*\d|\d+단계)\s*[가-힣].*(다|요|기|줘|준다)\W*$/i.test(s)))break;
+    if(/^\D{0,2}\d{1,2}:\d{2}/.test(s)||/조회수|구독|좋아요|댓글|팔로우|저장해/.test(s))continue;
+    // "[재료] 3인분", "양념장 :" 같은 제목 떼기
+    s=s.replace(/^[^가-힣A-Za-z0-9]*((?:[가-힣]+\s?){0,2}(?:재료|준비물|양념장?|소스|드레싱|밑간|육수|고명|토핑))\s*[\])>】:：\-]*\s*(?:[(\[]?\s*\d+\s*(?:~\s*\d+\s*)?(?:인분|인\s*기준)[^)\]]{0,6}[)\]]?)?\s*[:：]?\s*(?=$|[^\d\s])/,(m,h)=>/^[가-힣\s]*$/.test(h)&&(/[\])>】:：]/.test(m)||m.trim()===s.trim()||/인분|기준/.test(m)||/^\W*(재료|양념)/.test(m))?'':m)
+      .replace(/^[(\[]?\s*\d+\s*(?:인분|인\s*기준)\s*[)\]]?\s*(?:기준)?/,'').trim();
+    if(!s||TALK.test(s))continue;
+    // 줄이 중간에서 잘린 경우 ("청양고 / 추 2개") 다음 줄과 붙여 봄
+    const nx=L[i+1];if(nx&&/[가-힣]$/.test(s)&&!STOP.test(nx)){const t=s.split(/[,，·\t]|\d\S*\s/).pop().trim(),h=(nx.match(/^[가-힣]+/)||[''])[0];
+      if(t&&h&&s.length>t.length&&!matchName(t)&&!new RegExp(`(${VAGUE})$`).test(t)){const j=matchName(t+h);if(j&&!j.near&&!j.fix){L[i+1]=t+nx;s=s.slice(0,s.length-t.length).replace(/[,，·\s]+$/,'')}}}
+    pullItems(s,got)}
+  const rows=[],sea=[],seaTxt=[],miss=[],n=serv||servingsOf(text)||2;
+  for(const g of got){
+    const nm=g.name.replace(/\s+/g,' ').replace(/^(그리고|또는|혹은)\s*/,'').trim(),c=compact(nm);if(!c||c.length>14||LEX_SKIP.test(c)||/^[\dA-Za-z]+$/.test(c))continue;
+    const m=matchName(nm);
+    if(g.bare&&(!hasHead||!m||m.fix&&c.length<3)){if(hasHead&&!m&&c.length<=8&&nm.split(' ').length<=2&&!HEAD.test(nm))miss.push(nm);continue}
+    if(!m&&HEAD.test(nm)&&!/소스|드레싱|육수/.test(nm))continue;
+    if(!m&&!hasHead&&!g.u)continue;
+    let u=g.u?(U_ALIAS[g.u]||g.u):null,v=g.v;
+    if(u==='kg'){v*=1000;u='g'}else if(u==='L'){v*=1000;u='ml'}
+    const said=v==null?'':`${fmtN(g.v)}${g.u&&/^m[1I]$/.test(g.u)?'ml':g.u||'개'}`;
+    if(m&&ING[m.k].sea){if(!sea.includes(m.k))sea.push(m.k);seaTxt.push({n:m.fix?ING[m.k].n:nm,v,u});continue}
+    if(m){const U=ING[m.k].u,W=LEX[m.k]?LEX[m.k][2]||{}:{};let amt=null,est=false;
+      if(v!=null){const uu=u||'개';
+        if(uu===U||(U==='ml'&&uu==='g')||(U==='g'&&uu==='ml'))amt=v;
+        else if(W[uu]!=null){amt=v*W[uu];est=U==='g'||U==='ml'||uu==='g'}
+        else if(U==='g'||U==='ml'){const q={큰술:15,작은술:5,컵:U==='ml'?200:100,줌:50}[uu];if(q){amt=v*q;est=true}}
+        else if(ING[m.k].mine&&uu===U)amt=v}
+      const per=amt==null?'':round(amt/n,U),o={k:m.k,name:ING[m.k].n,amt:per,u:U,note:[]};
+      if(m.near)o.note.push(`비슷한 재료로 맞췄어요 (글에는 ${nm}).`);else if(m.fix)o.note.push(`글자가 흐려서 짐작했어요 (읽은 글자: ${nm}).`);
+      if(amt==null)o.note.push(said?`글에는 ${said}. 무게를 몰라서 비워 뒀어요. 양을 적어 주세요.`:'글에 양이 없어요. 양을 적어 주세요.');
+      else if(est)o.note.push(`글에는 ${n}인분에 ${said} (약 ${round(amt,U)}${U})`);
+      if(g.odd&&amt!=null)o.note.push('분수 앞이 안 읽혀서 1/'+Math.round(1/g.v)+' 기준으로 넣었어요. 확인해 주세요.');
+      const p=rows.find(x=>x.k===m.k);if(p){if(per!=='')p.amt=round((+p.amt||0)+per,U);p.note.push(...o.note)}else rows.push(o)}
+    else{let U='개';if(u==='g'||u==='ml')U=u;else if(u==='큰술'){v*=15;U='g'}else if(u==='작은술'){v*=5;U='g'}else if(u==='컵'){v*=200;U='ml'}else if(u==='줌'){v*=50;U='g'}
+      const o={k:null,name:nm,amt:v==null?'':round(v/n,U),u:U,note:[]};
+      if(v==null)o.note.push('글에 양이 없어요. 양을 적거나 빼 주세요.');else if(u&&u!==U&&/술|컵|줌/.test(u))o.note.push(`글에는 ${n}인분에 ${said} (약 ${round(v,U)}${U})`);
+      else if(u&&!['개','g','ml'].includes(u))o.note.push(`글에는 ${n}인분에 ${said}`);
+      const p=rows.find(x=>!x.k&&x.name===nm);if(p&&p.u===U)p.amt=round((+p.amt||0)+(+o.amt||0),U);else rows.push(o)}}
+  return {rows,sea,seaLine:seaTxt.map(x=>x.v==null?`${x.n} 약간`:`${x.n} ${fmtN(x.v/n)}${x.u||''}`).join(', '),miss,serv:n}}
+function round(v,u){if(u==='g'||u==='ml')return v>=20?Math.round(v):Math.round(v*10)/10;return Math.round(v*100)/100}
+function fmtN(v){const w=Math.floor(v+1e-6),f=v-w,F=[[1/2,'1/2'],[1/3,'1/3'],[2/3,'2/3'],[1/4,'1/4'],[3/4,'3/4'],[1/6,'1/6']];if(f<.02)return String(w);const m=F.find(x=>Math.abs(x[0]-f)<.02);return m?(w?w+' ':'')+m[1]:String(Math.round(v*100)/100)}
+
+return {parseRecipe,servingsOf};
+})();
+</script>
+<script>
 {
 const $=id=>document.getElementById(id);
 const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
@@ -1347,6 +1541,8 @@ function openInfo(){
    <p>실제 매장 가격이나 행사가와는 다를 수 있어요.</p>
    <h4>레시피</h4>
    <p>레시피 일부는 식품의약품안전처 식품안전나라 조리식품 레시피 DB와 TheMealDB(themealdb.com)를 참고해 한 끼 1인분 양으로 바꿨어요. 나머지는 알뜰식탁 기본 레시피예요.</p>
+   <h4>레시피 사진 읽기</h4>
+   <p>사진 속 글자는 이 기기의 브라우저 안에서만 읽고, 사진을 어디에도 보내거나 저장하지 않아요. "양파 1개"처럼 무게가 없는 재료는 보통 크기 무게로 바꿔 넣어요. 잘못 읽을 수 있으니 저장하기 전에 양을 확인해 주세요. 손글씨는 잘 못 읽을 수 있어요. 글자 인식에는 PaddleOCR(Apache 2.0)과 ONNX Runtime(MIT)을 썼어요.</p>
    <h4>알레르기와 보관</h4>
    <p>알레르기 필터는 재료마다 흔히 들어가는 성분을 기준으로 해요. 가공식품과 양념은 제품마다 성분이 달라서, 장 볼 때 포장지의 알레르기 표시를 꼭 확인해 주세요.</p>
    <p>보관 기간은 냉장 기준 대략적인 값이에요.</p>
@@ -1363,6 +1559,50 @@ const newBox=row=>`<div class="enew">
         <label>한 팩 양 <input type="number" min="0" step="any" value="${row.size||''}" data-ed="size" placeholder="예: 300"></label>
         <label>한 팩 가격(원) <input type="number" min="0" step="10" value="${row.price||''}" data-ed="price" placeholder="예: 3980"></label>
       </div>`;
+// ---------- 레시피 사진·글에서 재료 채우기 ----------
+let ocrW=null,ocrId=0;
+function impBox(){const m=ed.imp;
+  return `<div class="imp"><h3>레시피 사진으로 채우기</h3>
+    <p>블로그나 영상 캡처, 요리책 사진을 넣으면 재료와 양념을 채워 줘요. 사진은 이 기기 안에서만 읽고 밖으로 보내지 않아요.</p>
+    ${m.busy?`<div class="pbar"><i id="impBar"></i></div><p id="impStat" aria-live="polite" style="margin:0">${esc(m.busy)}</p>`
+      :`<div class="ibt"><label class="btn main pick">사진 고르기<input type="file" id="impFile" accept="image/*" multiple aria-label="레시피 사진 고르기"></label><button type="button" class="btn" data-ed-act="impText" aria-expanded="${m.open}">${m.open?'글 접기':m.done?'읽은 글 보기':'글 붙여 넣기'}</button></div>`}
+    ${m.open&&!m.busy?`<textarea data-ed="impText" rows="7" aria-label="레시피 글" placeholder="재료 (2인분)&#10;돼지고기 300g, 양파 1개&#10;고추장 2큰술">${esc(ed.impText)}</textarea><button type="button" class="btn" data-ed-act="impFill" style="margin-top:8px">${m.done?'고친 글로 다시 채우기':'재료 칸 채우기'}</button>`:''}
+    ${m.done&&!m.busy?`<div class="isv"><span>이 레시피는</span><button type="button" data-ed-act="svMinus" aria-label="한 명분 줄이기">−</button><b>${m.serv}인분</b><button type="button" data-ed-act="svPlus" aria-label="한 명분 늘리기">+</button></div>`:''}
+    ${m.msg&&!m.busy?`<p class="imsg${m.bad?' bad':''}" role="status">${esc(m.msg)}</p>`:''}</div>`}
+function impFill(){const m=ed.imp,found=PARSE.servingsOf(ed.impText);if(!m.manual)m.serv=found||2;
+  const r=PARSE.parseRecipe(ed.impText,m.serv);
+  ed.rows=ed.rows.filter(x=>!x.imp&&x.name.trim());ed.sea=ed.sea.filter(k=>!m.sea.includes(k));
+  const have=new Set(ed.rows.map(x=>x.name.trim())),add=r.rows.filter(x=>!have.has(x.name)),same=r.rows.length-add.length;
+  for(const x of add)ed.rows.push({k:x.k,name:x.name,amt:x.amt,u:x.u,note:x.note.join(' · '),imp:1});
+  m.sea=r.sea.filter(k=>!ed.sea.includes(k));ed.sea.push(...m.sea);
+  if(!ed.rows.length)ed.rows.push({k:null,name:'',amt:''});
+  const st0=ed.steps.split('\n').filter(x=>x.trim()&&!x.startsWith('1인분 양념: '));if(r.seaLine)st0.unshift('1인분 양념: '+r.seaLine);ed.steps=st0.join('\n');
+  m.done=!!(r.rows.length||r.sea.length);m.bad=!m.done;
+  if(!m.done){m.open=true;m.msg=ed.impText.trim()?'재료를 찾지 못했어요. 재료 이름과 양이 보이는 사진인지 확인하거나, 위 글을 고쳐서 다시 채워 주세요.':'사진이나 글에서 읽은 내용이 없어요. 글자가 크고 또렷한 사진으로 다시 넣어 주세요.';return}
+  const nw=add.filter(x=>!x.k).length,no=add.filter(x=>x.amt==='').length;
+  m.msg=`재료 ${add.length}가지, 양념 ${r.sea.length}가지를 채웠어요. `+(found||m.manual?'':'글에 몇 인분인지 없어서 2인분으로 봤어요. 다르면 위에서 바꿔 주세요. ')
+    +(same?`이미 있는 재료 ${same}가지는 그대로 뒀어요. `:'')+(nw?`처음 보는 재료 ${nw}가지는 한 팩 양과 가격을 적거나 ✕로 빼 주세요. `:'')+(no?`양이 빈 재료 ${no}가지도 채워 주세요. `:'')
+    +(r.miss.length?`재료인지 헷갈려서 뺀 것: ${r.miss.join(', ')}. `:'')+'저장하기 전에 양이 맞는지 한 번 봐 주세요.'}
+async function imgData(f){const url=URL.createObjectURL(f);
+  try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('image'));i.src=url});
+    const w=im.naturalWidth,h=im.naturalHeight,s=Math.min(1,1800/w,Math.sqrt(12e6/(w*h))),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));
+    const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height);return {width:d.width,height:d.height,data:d.data}}
+  finally{URL.revokeObjectURL(url)}}
+function ocrRun(im,onProg){if(!ocrW)ocrW=new Worker('ocr/worker.js',{type:'module'});const w=ocrW,id=++ocrId;
+  return new Promise((ok,no)=>{const end=()=>{w.removeEventListener('message',on);w.removeEventListener('error',er)},er=()=>{end();w.terminate();if(ocrW===w)ocrW=null;no(new Error('worker'))};
+    const on=e=>{const d=e.data;if(d.id!==id)return;if(d.k==='done'){end();ok(d.text)}else if(d.k==='error')er();else onProg(d.k,d.p)};
+    w.addEventListener('message',on);w.addEventListener('error',er);w.postMessage({id,im},[im.data.buffer])})}
+async function impPhotos(fs){fs=fs.filter(f=>!f.type||f.type.startsWith('image/'));if(!fs.length||ed.imp.busy)return;
+  const me=ed,m=me.imp,live=()=>ed===me&&!$('sheet').hidden&&$('ed');m.busy='사진을 준비하고 있어요.';m.msg='';edRender();
+  const show=(p,t)=>{m.busy=t;if(live()&&$('impBar')){$('impBar').style.width=Math.round(p*100)+'%';$('impStat').textContent=t}};
+  const txt=[];let err='';
+  for(let i=0;i<fs.length&&!err;i++){const nth=fs.length>1?` (${i+1}/${fs.length})`:'';let im;
+    try{im=await imgData(fs[i])}catch(e){err='이 사진은 열 수 없어요. 캡처한 이미지나 JPG, PNG 사진으로 넣어 주세요.';break}
+    try{txt.push(await ocrRun(im,(k,p)=>show(p,k==='load'?`글자 인식 파일을 받고 있어요. 처음 한 번만 약 30MB를 받아요. ${Math.round(p*100)}%`:`글자를 읽고 있어요${nth}. ${Math.round(p*100)}%`)))}
+    catch(e){err='글자를 읽지 못했어요. 인터넷 연결을 확인하고 다시 해 보거나, "글 붙여 넣기"를 써 주세요.'}}
+  m.busy='';if(err){m.msg=err;m.bad=true}else{me.impText=txt.join('\n');m.manual=false;if(ed===me)impFill()}
+  if(live())edRender()}
+document.addEventListener('paste',e=>{if($('sheet').hidden||!$('ed')||!ed)return;const fs=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>f.type.startsWith('image/'));if(fs.length){e.preventDefault();impPhotos(fs)}});
 const findIng=nm=>{nm=String(nm).trim();return Object.keys(ING).find(k=>!ING[k].sea&&ING[k].n===nm)||null};
 const edOK=r=>!(st.bought&&st.sel.some(x=>x.id===r));
 function openEditor(id){
@@ -1371,7 +1611,7 @@ function openEditor(id){
   ed={id:mine?id:null,del:false,n:r?(mine?r.n:r.n+' (내 버전)'):'',slot:r?r.slot:'m',c:r?cuisineOf(r):'한식',min:r?r.min:20,
     tools:r?(r.t||'').split(' ').filter(Boolean).map(g=>g.split('|')[0]):['pan'],
     rows:r?Object.entries(r.i).map(([k,v])=>({k,name:ING[k].n,amt:v})):[{k:null,name:'',amt:''}],
-    sea:r?[...(r.s||[])]:[],steps:r?(STEPS[id]||[]).join('\n'):''};
+    sea:r?[...(r.s||[])]:[],steps:r?(STEPS[id]||[]).join('\n'):'',impText:'',imp:{open:false,busy:'',serv:2,manual:false,done:false,msg:'',bad:false,sea:[]}};
   edRender();$('sheet').hidden=false;$('shIn').scrollTop=0;
 }
 function edRender(){
@@ -1382,11 +1622,12 @@ function edRender(){
       <input type="number" inputmode="decimal" min="0" step="any" placeholder="양" value="${row.amt}" data-ed="amt" aria-label="1인분 양">
       <span class="eu">${esc(unitOf(row))}</span>
       <button type="button" class="x" data-ed-act="rm" aria-label="재료 빼기">✕</button>
-      ${!row.k&&row.name.trim()?newBox(row):''}
+      ${row.note?`<span class="rn">${esc(row.note)}</span>`:''}${!row.k&&row.name.trim()?newBox(row):''}
     </div>`).join('');
   $('shIn').innerHTML=`<div class="hd"><h2 id="shTitle">${ed.id?'메뉴 수정':'나만의 메뉴'}</h2><button class="x" id="shClose" aria-label="닫기">✕</button></div>
   <div class="ed" id="ed">
    <label class="ef">메뉴 이름<input data-ed="n" value="${esc(ed.n)}" placeholder="예: 우리 집 김치볶음밥" maxlength="40"></label>
+   ${impBox()}
    <div class="ef"><span>끼니</span><div class="ech">${[['m','점심·저녁'],['b','아침']].map(([k,l])=>`<button type="button" class="echip" data-ed-act="slot" data-v="${k}" aria-pressed="${ed.slot===k}">${l}</button>`).join('')}</div></div>
    <div class="ef"><span>음식 종류</span><div class="ech">${['한식','양식','일식','중식','분식'].map(g=>`<button type="button" class="echip" data-ed-act="c" data-v="${g}" aria-pressed="${ed.c===g}">${g}</button>`).join('')}</div></div>
    <label class="ef">걸리는 시간 (분)<input type="number" min="1" max="300" data-ed="min" value="${ed.min}"></label>
@@ -1402,14 +1643,17 @@ function edRender(){
   $('shClose').onclick=closeRecipe;
   const box=$('ed');
   box.oninput=e=>{const f=e.target.dataset.ed;if(!f)return;const v=e.target.value;const er=e.target.closest('.erow');
-    if(er){const row=ed.rows[+er.dataset.i];if(f==='amt'||f==='size'||f==='price')row[f]=v;else if(f==='u'){row.u=v;er.querySelector('.eu').textContent=v}else if(f==='name'){row.name=v}}
+    if(er){const row=ed.rows[+er.dataset.i];if((f==='amt'||f==='name')&&row.note){row.note='';const rn=er.querySelector('.rn');if(rn)rn.remove()}if(f==='amt'||f==='size'||f==='price')row[f]=v;else if(f==='u'){row.u=v;er.querySelector('.eu').textContent=v}else if(f==='name'){row.name=v}}
     else ed[f]=v};
-  box.onchange=e=>{if(e.target.dataset.ed!=='name')return;const row=ed.rows[+e.target.closest('.erow').dataset.i];
+  box.onchange=e=>{if(e.target.id==='impFile'){const fs=[...e.target.files];e.target.value='';return impPhotos(fs)}if(e.target.dataset.ed!=='name')return;const row=ed.rows[+e.target.closest('.erow').dataset.i];
     const er=e.target.closest('.erow');row.k=findIng(row.name);
     er.querySelector('.eu').textContent=row.k?ING[row.k].u:(row.u||'g');const nb=er.querySelector('.enew');
     if(row.k||!row.name.trim()){if(nb)nb.remove()}else if(!nb)er.insertAdjacentHTML('beforeend',newBox(row))};
   box.onclick=e=>{const b=e.target.closest('[data-ed-act]');if(!b)return;const a=b.dataset.edAct,v=b.dataset.v;
     if(a==='slot')ed.slot=v;else if(a==='c')ed.c=v;else if(a==='tool')ed.tools=toggle(ed.tools,v);else if(a==='sea')ed.sea=toggle(ed.sea,v);
+    else if(a==='impText')ed.imp.open=!ed.imp.open;
+    else if(a==='impFill'){ed.imp.manual=false;impFill()}
+    else if(a==='svMinus'||a==='svPlus'){ed.imp.serv=Math.max(1,Math.min(20,ed.imp.serv+(a==='svPlus'?1:-1)));ed.imp.manual=true;impFill()}
     else if(a==='add')ed.rows.push({k:null,name:'',amt:''});
     else if(a==='rm'){ed.rows.splice(+b.closest('.erow').dataset.i,1);if(!ed.rows.length)ed.rows.push({k:null,name:'',amt:''})}
     else if(a==='cancel')return ed.id?openRecipe(ed.id):closeRecipe();
